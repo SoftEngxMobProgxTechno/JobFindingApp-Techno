@@ -364,7 +364,7 @@ export default function JobDetailScreen() {
             <Text style={styles.employerLabel}>Job Description</Text>
             <TextInput style={[styles.employerInput, { height: 100, textAlignVertical: "top" }]} multiline value={description} onChangeText={setDescription} />
 
-            <Text style={styles.employerLabel}>Requirements & Credentials (Interactive Pills)</Text>
+            <Text style={styles.employerLabel}>Requirements & Credentials</Text>
             <View style={styles.employerSkillInputContainer}>
               <TextInput style={{ flex: 1, fontSize: 13, color: "#111C4B", paddingVertical: 4 }} placeholder="Type requirement & press enter..." value={reqInput} onChangeText={setReqInput} onSubmitEditing={() => handleAddRequirement(reqInput)} />
               <TouchableOpacity onPress={() => handleAddRequirement(reqInput)} style={styles.employerAddSkillBtn}><Ionicons name="add" size={16} color="#FFF" /></TouchableOpacity>
@@ -391,7 +391,7 @@ export default function JobDetailScreen() {
               </View>
             )}
 
-            <Text style={[styles.employerLabel, { marginTop: 16 }]}>Key Skill Requirements (Interactive Pills)</Text>
+            <Text style={[styles.employerLabel, { marginTop: 16 }]}>Key Skill Requirements</Text>
             <View style={styles.employerSkillInputContainer}>
               <TextInput style={{ flex: 1, fontSize: 13, color: "#111C4B", paddingVertical: 4 }} placeholder="Type skill & press enter..." value={skillInput} onChangeText={setSkillInput} onSubmitEditing={() => handleAddSkill(skillInput)} />
               <TouchableOpacity onPress={() => handleAddSkill(skillInput)} style={styles.employerAddSkillBtn}><Ionicons name="add" size={16} color="#FFF" /></TouchableOpacity>

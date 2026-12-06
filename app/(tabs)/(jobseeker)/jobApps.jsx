@@ -1,4 +1,3 @@
-
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
@@ -254,10 +253,6 @@ export default function JobApps() {
         <View>
           <Text style={styles.jobAppsHeading}>
             My Applications
-          </Text>
-
-          <Text style={styles.jobAppsSubtitle}>
-            Track every job you have applied for.
           </Text>
         </View>
 

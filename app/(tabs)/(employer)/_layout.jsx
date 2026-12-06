@@ -1,4 +1,3 @@
-
 import {
   MaterialCommunityIcons,
   Octicons,
@@ -9,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function EmployerTabLayout() {
   const insets = useSafeAreaInsets();
-  const bottomSpace = Math.max(insets.bottom, 12);
+  const bottomSpace = Math.max(insets.bottom, 8);
 
   return (
     <Tabs
@@ -19,21 +18,17 @@ export default function EmployerTabLayout() {
         tabBarInactiveTintColor: "#8993A8",
         tabBarShowLabel: true,
         tabBarLabelStyle: {
-          fontSize: 10,
+          fontSize: 11,
           fontWeight: "600",
-          marginTop: 3,
         },
         tabBarStyle: {
           backgroundColor: "#FFFFFF",
           borderTopColor: "#EEF0F8",
           borderTopWidth: 1,
-          height: 58 + bottomSpace,
-          paddingTop: 8,
+          height: 50 + bottomSpace,
+          paddingTop: 4,
           paddingBottom: bottomSpace,
           elevation: 8,
-        },
-        tabBarItemStyle: {
-          paddingVertical: 2,
         },
         animation: "none",
         tabBarButton: (props) => (
@@ -90,9 +85,9 @@ export default function EmployerTabLayout() {
         name="reputation"
         options={{
           title: "Reputation",
-          tabBarIcon: ({ color }) => (
+          tabBarIcon: ({ color, focused }) => (
             <MaterialCommunityIcons
-              name="shield-check"
+              name={focused ? "shield-check" : "shield-check-outline"}
               size={24}
               color={color}
             />

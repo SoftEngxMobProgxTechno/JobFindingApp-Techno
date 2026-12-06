@@ -1,4 +1,3 @@
-
 import { Feather, Octicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
@@ -185,10 +184,17 @@ export default function CustomDrawer(props) {
 
         {/* Account Information */}
         <View style={styles.accountRow}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>
-              {initials}
-            </Text>
+          <View style={[styles.avatar, { overflow: "hidden" }]}>
+            {currentUser?.avatar_url ? (
+              <Image
+                source={{ uri: currentUser.avatar_url }}
+                style={{ width: "100%", height: "100%" }}
+              />
+            ) : (
+              <Text style={styles.avatarText}>
+                {initials}
+              </Text>
+            )}
           </View>
 
           <View
@@ -251,44 +257,6 @@ export default function CustomDrawer(props) {
         </View>
 
         <View style={styles.divider} />
-
-      {/* 
-        GENERAL MENU - Temporarily disabled.
-        Enable once Help & Support, About Us,
-        Privacy Policy, and Terms of Service are implemented.
-
-        <Text style={styles.section}>
-          GENERAL
-        </Text>
-
-        {menuItems.map((item) => (
-          <TouchableOpacity
-            key={item.label}
-            style={styles.menuItem}
-            onPress={() =>
-              Alert.alert(item.label, "Coming soon.")
-            }
-          >
-            <Feather
-              name={item.icon}
-              size={21}
-              color="#59688B"
-            />
-
-            <Text style={styles.menuText}>
-              {item.label}
-            </Text>
-
-            <Feather
-              name="chevron-right"
-              size={18}
-              color="#9AA6C1"
-            />
-          </TouchableOpacity>
-        ))}
-
-        <View style={styles.divider} />
-      */}
 
         {/* Logout */}
         <TouchableOpacity
