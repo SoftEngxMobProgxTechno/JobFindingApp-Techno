@@ -375,6 +375,26 @@ export function AuthProvider({ children }) {
     }
   };
 
+    // Report a failed login so the server can track attempts and
+  // raise an Intrusion Alert for admins. Never blocks or breaks login.
+    const reportFailedLogin = async (email) => {
+    try {
+      const { data, error } = await supabase.functions.invoke(
+        "smart-api",
+        { body: { email: email.trim().toLowerCase() } }
+      );
+
+      console.log(
+        "report-failed-login result:",
+        JSON.stringify(data),
+        "| error:",
+        error?.message
+      );
+    } catch (error) {
+      console.log("Report failed login error:", error?.message);
+    }
+  };
+
   // Login account
   const login = async (email, password) => {
     try {
@@ -384,7 +404,19 @@ export function AuthProvider({ children }) {
           password,
         });
 
-      if (error) throw error;
+              if (error) {
+        console.log("Login error code:", error.code, "|", error.message);
+
+        // Wrong email/password only (not unverified email, network errors, etc.)
+        if (
+          error.code === "invalid_credentials" ||
+          error.message?.toLowerCase().includes("invalid login credentials")
+        ) {
+          reportFailedLogin(email); // fire-and-forget
+        }
+
+        throw error;
+      }
 
       const profile = await loadProfile(data.user.id);
 

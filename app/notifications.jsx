@@ -52,6 +52,13 @@ function getNotificationIcon(item) {
         background: "#EDE9FE",
       };
 
+    case "intrusion_alert":
+      return {
+        name: "warning-outline",
+        color: "#DC2626",
+        background: "#FEE2E2",
+      };
+
     case "verification_submitted":
       return {
         name: "shield-checkmark-outline",
@@ -173,6 +180,10 @@ export default function NotificationsScreen() {
 
       case "verification_submitted":
         router.push("/(tabs)/(admin)/verifications");
+        break;
+
+      case "intrusion_alert":
+        router.push("/(tabs)/(admin)/users");
         break;
 
       case "verification_status":
