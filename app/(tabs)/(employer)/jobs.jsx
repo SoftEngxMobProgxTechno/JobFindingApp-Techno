@@ -178,21 +178,17 @@ export default function EmployerJobsScreen() {
     setUsePayPerPost(false);
   };
 
-  /**
-   * Strictly cleans input to remove all peso signs, currency labels, and commas.
-   * Returns clean formatted string like "35k - 58k" or fallback pure text without ₱.
-   */
-  const formatSalaryRange = (inputStr) => {
-    if (!inputStr) return "";
+  
+  const formatSalaryRange = (inputStr, interval) => {
+    if (!inputStr) return "Negotiable";
 
-    // 1. Remove all peso symbols (₱), PHP/php/P text, commas, and excess whitespace
-    const cleaned = inputStr
+    const cleaned = String(inputStr)
       .replace(/[₱pP][hH][pP]?|[₱,]/gi, "")
       .replace(/\s+/g, " ")
       .trim();
 
-    // 2. Split range values by hyphen
     const parts = cleaned.split("-");
+    let formattedResult = "";
 
     if (parts.length === 2) {
       const min = parseFloat(parts[0].trim());
@@ -200,7 +196,6 @@ export default function EmployerJobsScreen() {
 
       if (!isNaN(min) && !isNaN(max)) {
         const formatVal = (val) => {
-          // If value is already in thousands format (e.g. 35000)
           if (val >= 1000) {
             const inK = val / 1000;
             return Number.isInteger(inK) ? `${inK}k` : `${inK.toFixed(1)}k`;
@@ -208,22 +203,28 @@ export default function EmployerJobsScreen() {
           return `${val}`;
         };
 
-        return `${formatVal(min)} - ${formatVal(max)}`;
+        // Peso sign only on min, no peso sign on max
+        formattedResult = `₱${formatVal(min)} - ${formatVal(max)}`;
       }
     }
 
-    // Single numeric value fallback
-    const singleVal = parseFloat(cleaned);
-    if (!isNaN(singleVal)) {
-      if (singleVal >= 1000) {
-        const inK = singleVal / 1000;
-        return Number.isInteger(inK) ? `${inK}k` : `${inK.toFixed(1)}k`;
+    if (!formattedResult) {
+      const singleVal = parseFloat(cleaned);
+      if (!isNaN(singleVal)) {
+        if (singleVal >= 1000) {
+          const inK = singleVal / 1000;
+          formattedResult = `₱${Number.isInteger(inK) ? `${inK}k` : `${inK.toFixed(1)}k`}`;
+        } else {
+          formattedResult = `₱${singleVal}`;
+        }
+      } else {
+        formattedResult = `₱${cleaned}`;
       }
-      return `${singleVal}`;
     }
 
-    // Ensures absolutely no ₱ character exists in returned string
-    return cleaned.replace(/₱/g, "");
+    const activeInterval = interval === "yr" ? "yr" : "mo";
+    // Added spaces around the slash
+    return `${formattedResult} / ${activeInterval}`;
   };
 
   const handlePostJob = async () => {
@@ -233,10 +234,8 @@ export default function EmployerJobsScreen() {
         error: authError,
       } = await supabase.auth.getUser();
 
-      if (authError || !user) {
-        Alert.alert("Login Required", "Please log in first.");
-        return;
-      }
+      if (authError) throw authError;
+      if (!user) throw new Error("Please log in again.");
 
       const { data: profile, error } = await supabase
         .from("profiles")
@@ -466,7 +465,6 @@ export default function EmployerJobsScreen() {
       return;
     }
 
-    // Strip out any currency/letters to validate numbers cleanly
     const cleanMinStr = salaryMin.replace(/[^0-9.]/g, "");
     const cleanMaxStr = salaryMax.replace(/[^0-9.]/g, "");
 
@@ -486,7 +484,6 @@ export default function EmployerJobsScreen() {
       return;
     }
 
-    // Require explicit agreement to the ₱99 option.
     if (
       postingInfo.requiresPayPerPost &&
       !usePayPerPost
@@ -506,14 +503,15 @@ export default function EmployerJobsScreen() {
         error: authError,
       } = await supabase.auth.getUser();
 
-      if (authError) throw authError;
-      if (!user) throw new Error("Please log in first.");
+      if (authError || !user) {
+        Alert.alert("Login Required", "Please log in first.");
+        setPublishing(false);
+        return;
+      }
 
-      // Format salary range cleanly WITHOUT interval or peso sign (e.g., "35k - 58k")
       const rawSalaryInput = `${cleanMinStr} - ${cleanMaxStr}`;
-      const finalSalaryString = formatSalaryRange(rawSalaryInput);
+      const finalSalaryString = formatSalaryRange(rawSalaryInput, salaryInterval);
 
-      // Create the job through the Supabase RPC.
       const { data, error } = await supabase.rpc(
         "create_employer_job",
         {
@@ -522,7 +520,7 @@ export default function EmployerJobsScreen() {
             description: description.trim(),
             location: location.trim(),
             job_type: position,
-            salary: finalSalaryString, // Saved cleanly with NO peso sign and NO interval text
+            salary: finalSalaryString,
             requirements: selectedRequirements.join(", "),
             skills: selectedSkills.join(", "),
           },
@@ -532,7 +530,6 @@ export default function EmployerJobsScreen() {
 
       if (error) throw error;
 
-      // Activate Featured promotion if selected.
       let featuredActivated = false;
       let featuredError = null;
 
@@ -553,7 +550,6 @@ export default function EmployerJobsScreen() {
 
       setModalVisible(false);
 
-      // Reset form fields.
       setTitle("");
       setLocation("");
       setPosition("Full-Time");
@@ -1210,7 +1206,7 @@ export default function EmployerJobsScreen() {
             />
 
             <Text style={styles.employerLabel}>
-              Requirements & Credentials (Interactive Pills)
+              Requirements & Credentials
             </Text>
 
             <View style={styles.employerSkillInputContainer}>
@@ -1321,7 +1317,7 @@ export default function EmployerJobsScreen() {
                 { marginTop: 16 },
               ]}
             >
-              Key Skill Requirements (Interactive Pills)
+              Key Skill Requirements
             </Text>
 
             <View style={styles.employerSkillInputContainer}>

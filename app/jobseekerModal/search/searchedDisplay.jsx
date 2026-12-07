@@ -1,4 +1,3 @@
-
 import { Feather } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
@@ -8,7 +7,6 @@ import {
   Text,
   TouchableOpacity,
   View,
-  TextInput,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -44,12 +42,14 @@ export default function SearchedDisplay() {
       setLoading(true);
 
       try {
+        // 1. Fetch active open jobs along with profile name and avatar_url
         const { data, error } = await supabase
           .from("jobLists")
           .select(`
             *,
             profiles:employer_id (
-              name
+              name,
+              avatar_url
             )
           `)
           .eq("status", "Open")
@@ -60,14 +60,41 @@ export default function SearchedDisplay() {
 
         if (!active) return;
 
-        const formatted = (data || []).map((job) => ({
-          ...job,
-          company: job.profiles?.name || "Employer",
-          company_name: job.profiles?.name || "Employer",
-          type: job.job_type,
-          icon: "briefcase-outline",
-          color: "#EEF2FF",
-        }));
+        // 2. Fetch employer verification records for company name overrides
+        const { data: verificationData, error: verificationError } = await supabase
+          .from("employer_verifications")
+          .select("employer_id, company_name");
+
+        if (verificationError) {
+          console.warn("Error fetching verifications:", verificationError.message);
+        }
+
+        const companyMap = {};
+        if (verificationData) {
+          verificationData.forEach((item) => {
+            if (item.employer_id && item.company_name) {
+              companyMap[item.employer_id] = item.company_name;
+            }
+          });
+        }
+
+        // 3. Format jobs with verified company name, avatar_url, and profile fallback
+        const formatted = (data || []).map((job) => {
+          const verifiedCompany = companyMap[job.employer_id];
+          const profileName = job.profiles?.name;
+          const profileAvatar = job.profiles?.avatar_url || null;
+          const resolvedCompanyName = verifiedCompany || profileName || "Employer";
+
+          return {
+            ...job,
+            company: resolvedCompanyName,
+            company_name: resolvedCompanyName,
+            avatar_url: profileAvatar,
+            type: job.job_type,
+            icon: "briefcase-outline",
+            color: "#EEF2FF",
+          };
+        });
 
         const employerIds = [
           ...new Set(

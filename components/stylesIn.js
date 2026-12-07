@@ -503,8 +503,8 @@ const styles = StyleSheet.create({
   },
 
   jobCardFeaturedIcon: {
-    width: 45,
-    height: 45,
+    width: 52,
+    height: 53,
     backgroundColor: "#FFFFFF",
     borderRadius: 10,
     alignItems: "center",
@@ -525,6 +525,7 @@ const styles = StyleSheet.create({
   jobCardFeaturedMid:{
     flexDirection: "row",
     alignItems: "center",
+    alignContent: "center",
     gap: 14,
   },
 
@@ -583,8 +584,8 @@ const styles = StyleSheet.create({
   },
 
   jobCardIconBox: {
-    width: 52,
-    height: 52,
+    width: 48,
+    height: 48,
     borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
@@ -593,7 +594,7 @@ const styles = StyleSheet.create({
 
   jobCardInfo: {
     flex: 1,
-    gap: 4,
+    gap:0,
   },
 
   jobCardTitle: {
@@ -632,8 +633,6 @@ const styles = StyleSheet.create({
   jobCardSalary: {
     color: "#2623D3",
     fontSize: 11,
-    alignSelf: "baseline",
-
   },
   employerModalContainer: {
     flex: 1,
@@ -818,16 +817,16 @@ const styles = StyleSheet.create({
   },
   jobDetailsPfp: {
     position: "absolute",
-    top: -45,
-    width: 90,
-    height: 90,
-    borderRadius: 45,
+    top: -50,
+    width: 100,
+    height: 100,
+    borderRadius: 50,
     backgroundColor: "#EEF0F8",
     alignItems: "center",
     alignSelf: "center",
     justifyContent: "center",
     borderWidth: 6,
-    borderColor: "#FFFFFF",
+    borderColor: "#F6F8FF",
   },
 
   jobDetailsInitialText: {
@@ -836,11 +835,11 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   jobDetailsTitle: {
+    marginTop:6,
     fontSize: 20,
     fontWeight: "800",
     color: "#111C4B",
-    textAlign: "center",
-
+    textAlign: "center"
   },
   jobDetailsCompany: {
     fontSize: 14,
@@ -863,8 +862,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   detailsStatIconBox: {
-    width: 36,
-    height: 36,
+    width: 38,
+    height: 38,
     borderRadius: 100,
     backgroundColor: "#EEF2FF",
     alignItems: "center",
@@ -874,7 +873,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: "#8590A5",
     fontWeight: "500",
-    marginBottom: 2,
+  
   },
   detailsStatValue: {
     fontSize: 16,

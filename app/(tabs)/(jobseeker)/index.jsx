@@ -1,4 +1,3 @@
-
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
@@ -43,13 +42,14 @@ export default function HomePageOption1() {
     setLoading(true);
 
     try {
-      // 1. Fetch active open jobs
+      // 1. Fetch active open jobs along with profile name and avatar_url (matching profile_3.jsx query fields)
       const { data: jobData, error: jobError } = await supabase
         .from("jobLists")
         .select(`
           *,
           profiles:employer_id (
-            name
+            name,
+            avatar_url
           )
         `)
         .eq("status", "Open")
@@ -84,10 +84,11 @@ export default function HomePageOption1() {
         });
       }
 
-      // 4. Format jobs with verified company name
+      // 4. Format jobs with verified company name and avatar_url
       const formattedJobs = (jobData || []).map((job) => {
         const verifiedCompany = companyMap[job.employer_id];
         const profileName = job.profiles?.name;
+        const profileAvatar = job.profiles?.avatar_url || null;
 
         const resolvedCompanyName =
           verifiedCompany || profileName || "Employer";
@@ -96,6 +97,7 @@ export default function HomePageOption1() {
           ...job,
           company: resolvedCompanyName,
           company_name: resolvedCompanyName,
+          avatar_url: profileAvatar,
           type: job.job_type,
           icon: "briefcase-outline",
           color: "#E9ECFF",

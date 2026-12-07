@@ -24,6 +24,14 @@ const QUICK_CATEGORIES = [
   { label: "Contract", type: "Contract" },
 ];
 
+function getReputationTier(score) {
+  if (score >= 90) return "Highly Reliable";
+  if (score >= 75) return "Reliable";
+  if (score >= 60) return "Fair";
+  if (score >= 40) return "Needs Improvement";
+  return "Poor Reliability";
+}
+
 export default function SavedJobsScreen() {
   const router = useRouter();
   const { currentUser } = useAuth();
@@ -46,13 +54,14 @@ export default function SavedJobsScreen() {
         return;
       }
 
-      // 1. Fetch saved job lists along with profiles
+      // 1. Fetch saved job lists along with profile name and avatar_url
       const { data, error } = await supabase
         .from("jobLists")
         .select(`
           *,
           profiles:employer_id (
-            name
+            name,
+            avatar_url
           )
         `)
         .in("id", savedIds);
@@ -78,19 +87,50 @@ export default function SavedJobsScreen() {
         });
       }
 
-      // 4. Format jobs with the verified company name fallback
+      // 4. Extract employer IDs for reputation lookup
+      const employerIds = [
+        ...new Set(
+          (data || [])
+            .map((job) => job.employer_id)
+            .filter(Boolean)
+        ),
+      ];
+
+      // 5. Fetch employer reputation scores
+      let reputationByEmployer = {};
+      if (employerIds.length > 0) {
+        const { data: reputationRows, error: reputationError } = await supabase
+          .from("employer_reputation")
+          .select("employer_id, score")
+          .in("employer_id", employerIds);
+
+        if (!reputationError && reputationRows) {
+          reputationRows.forEach((row) => {
+            reputationByEmployer[row.employer_id] = Number(row.score);
+          });
+        }
+      }
+
+      // 6. Format jobs with verified company name, avatar_url, and reputation
       const formattedJobs = (data || []).map((job) => {
         const verifiedCompany = companyMap[job.employer_id];
         const profileName = job.profiles?.name;
+        const profileAvatar = job.profiles?.avatar_url || null;
         const resolvedCompanyName = verifiedCompany || profileName || "Employer";
+        const score = reputationByEmployer[job.employer_id];
 
         return {
           ...job,
           company: resolvedCompanyName,
           company_name: resolvedCompanyName,
+          avatar_url: profileAvatar,
           type: job.job_type,
           icon: "briefcase-outline",
           color: "#E9ECFF",
+          reputation_score: Number.isFinite(score) ? score : null,
+          reputation_tier: Number.isFinite(score)
+            ? getReputationTier(score)
+            : null,
         };
       });
 

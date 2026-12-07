@@ -2,6 +2,7 @@ import {
   Feather,
   FontAwesome6,
   MaterialCommunityIcons,
+  Octicons,
 } from "@expo/vector-icons";
 import {
   useFocusEffect,
@@ -11,6 +12,7 @@ import {
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
+  Image,
   ScrollView,
   StatusBar,
   Text,
@@ -19,6 +21,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { getTimeAgo } from "../../../components/JobCard";
 import styles from "../../../components/stylesIn";
 import { useApplications } from "../../../context/ApplicationsContext";
 import { useAuth } from "../../../context/AuthContext";
@@ -39,12 +42,22 @@ function parseSalary(salaryStr) {
   return { amount: String(salaryStr).trim(), interval: "" };
 }
 
-function getReputationTier(score) {
-  if (score >= 90) return "Highly Reliable";
-  if (score >= 75) return "Reliable";
-  if (score >= 60) return "Fair";
-  if (score >= 40) return "Needs Improvement";
-  return "Poor Reliability";
+function getReputationDetails(score) {
+  if (score === null || score === undefined || !Number.isFinite(Number(score))) {
+    return null;
+  }
+  const numericScore = Number(score);
+
+  if (numericScore >= 90) {
+    return { color: "#166534", bg: "#ccf2e0", label: "Highly Reliable" };
+  } else if (numericScore >= 75) {
+    return { color: "#1E40AF", bg: "#d6e6ff", label: "Reliable" };
+  } else if (numericScore >= 60) {
+    return { color: "#854D0E", bg: "#fef0c3", label: "Fair" };
+  } else if (numericScore >= 40) {
+    return { color: "#9A3412", bg: "#ffe1c6", label: "Needs Improvement" };
+  }
+  return { color: "#991B1B", bg: "#ffd3d3", label: "Poor Reliability" };
 }
 
 export default function JobDetails() {
@@ -57,6 +70,7 @@ export default function JobDetails() {
 
   const [job, setJob] = useState(null);
   const [companyName, setCompanyName] = useState("Employer");
+  const [companyAvatar, setCompanyAvatar] = useState(null);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [employerReputation, setEmployerReputation] = useState(null);
@@ -65,7 +79,6 @@ export default function JobDetails() {
   const isSaved = savedJobs.some(
     (savedId) => String(savedId) === String(id)
   );
-
 
   useFocusEffect(
     useCallback(() => {
@@ -76,15 +89,17 @@ export default function JobDetails() {
         setErrorMessage("");
         setEmployerReputation(null);
         setCompanyName("Employer");
+        setCompanyAvatar(null);
 
         try {
-          // 1. Fetch job details along with employer profile name
+          // 1. Fetch job details along with employer profile name and avatar_url
           const { data: jobData, error: jobError } = await supabase
             .from("jobLists")
             .select(`
               *,
               profiles:employer_id (
-                name
+                name,
+                avatar_url
               )
             `)
             .eq("id", id)
@@ -103,9 +118,9 @@ export default function JobDetails() {
 
           setJob(jobData);
 
-          // 2. Resolve company name
-          let resolvedCompany =
-            jobData.profiles?.name || "Employer";
+          // 2. Resolve company name and avatar
+          let resolvedCompany = jobData.profiles?.name || "Employer";
+          let resolvedAvatar = jobData.profiles?.avatar_url || null;
 
           if (jobData.employer_id) {
             const {
@@ -134,6 +149,7 @@ export default function JobDetails() {
           if (!active) return;
 
           setCompanyName(resolvedCompany);
+          setCompanyAvatar(resolvedAvatar);
 
           // 3. Fetch employer reputation
           if (jobData.employer_id) {
@@ -150,12 +166,15 @@ export default function JobDetails() {
 
             if (!reputationError && reputationData) {
               const score = Number(reputationData.score);
+              const details = getReputationDetails(score);
 
               setEmployerReputation(
-                Number.isFinite(score)
+                Number.isFinite(score) && details
                   ? {
                       score,
-                      tier: getReputationTier(score),
+                      tier: details.label,
+                      color: details.color,
+                      bg: details.bg,
                     }
                   : null
               );
@@ -195,7 +214,6 @@ export default function JobDetails() {
     }, [id])
   );
 
-
   const handleApply = () => {
     router.push({
       pathname: "/jobseekerModal/apply/[id]",
@@ -203,31 +221,26 @@ export default function JobDetails() {
     });
   };
 
-  // Convert job requirements into an array
   const requirements = Array.isArray(job?.requirements)
     ? job.requirements
     : job?.requirements
       ? job.requirements.split(/,|\n/).map((r) => r.trim()).filter(Boolean)
       : [];
 
-  // Convert job skills into an array
   const skills = Array.isArray(job?.skills)
     ? job.skills
     : job?.skills
       ? job.skills.split(/,|\n/).map((s) => s.trim()).filter(Boolean)
       : [];
 
-  // Get the skills saved in the Job Seeker's profile
   const profileSkills = Array.isArray(currentUser?.skills)
     ? currentUser.skills
     : [];
 
-  // Compare skills without considering uppercase/lowercase
   const normalizedProfileSkills = profileSkills.map((skill) =>
     String(skill).trim().toLowerCase()
   );
 
-  // Identify matched skills
   const matchedSkills = skills.filter((skill) =>
     normalizedProfileSkills.includes(String(skill).trim().toLowerCase())
   );
@@ -310,10 +323,17 @@ export default function JobDetails() {
         ) : (
           <>
             <View style={styles.jobDetailsCard}>
-              <View style={styles.jobDetailsPfp}>
-                <Text style={styles.jobDetailsInitialText}>
-                  {companyInitial}
-                </Text>
+              <View style={[styles.jobDetailsPfp, { overflow: "hidden" }]}>
+                {companyAvatar ? (
+                  <Image
+                    source={{ uri: companyAvatar }}
+                    style={{ width: "100%", height: "100%" }}
+                  />
+                ) : (
+                  <Text style={styles.jobDetailsInitialText}>
+                    {companyInitial}
+                  </Text>
+                )}
               </View>
 
               <View
@@ -351,7 +371,7 @@ export default function JobDetails() {
                 {companyName}
               </Text>
 
-              {/* Employer Reputation */}
+              {/* Consistent Pill-Styled Employer Reputation Badge */}
               {employerReputation ? (
                 <View
                   style={{
@@ -359,49 +379,63 @@ export default function JobDetails() {
                     flexDirection: "row",
                     alignItems: "center",
                     gap: 6,
-                    marginTop: 7,
-                    marginBottom: 8,
-                    paddingHorizontal: 11,
-                    paddingVertical: 6,
+                    paddingHorizontal: 10,
+                    paddingVertical: 5,
                     borderRadius: 20,
-                    backgroundColor: "#EEF2FF",
+                    backgroundColor: employerReputation.bg,
                   }}
                 >
                   <MaterialCommunityIcons
                     name="shield-check"
-                    size={15}
-                    color="#2623D3"
+                    size={14}
+                    color={employerReputation.color}
                   />
 
                   <Text
                     style={{
-                      color: "#2623D3",
-                      fontSize: 11,
+                      color: employerReputation.color,
+                      fontSize: 12,
                       fontWeight: "700",
                     }}
                   >
-                    {employerReputation.tier} · {employerReputation.score}/100
+                    {employerReputation.tier} · {employerReputation.score}
                   </Text>
                 </View>
               ) : null}
 
+              {/* Location & Time Ago Row */}
               <View
                 style={{
                   flexDirection: "row",
                   alignItems: "center",
-                  gap: 6,
+                  gap: 10,
                   alignSelf: "center",
+                  marginTop: 4,
                 }}
               >
-                <FontAwesome6
-                  name="location-dot"
-                  size={13}
-                  color="#7D87A0"
-                />
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                  <FontAwesome6
+                    name="location-dot"
+                    size={13}
+                    color="#7D87A0"
+                  />
+                  <Text style={{ color: "#7D87A0", fontSize: 13 }}>
+                    {job.location}
+                  </Text>
+                </View>
 
-                <Text style={{ color: "#7D87A0", fontSize: 13 }}>
-                  {job.location}
-                </Text>
+                <Text style={{ color: "#4947E8" }}>•</Text>
+
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                  <Octicons
+                    name="clock-fill"
+                    size={12}
+                    color="#7D87A0"
+                  />
+                  <Text style={{ color: "#7D87A0", fontSize: 13 }}>
+                    {getTimeAgo(job.created_at)}
+                  </Text>
+                </View>
               </View>
 
               <View
@@ -410,6 +444,7 @@ export default function JobDetails() {
                   gap: 12,
                   padding: 12,
                   alignItems: "stretch",
+                  marginTop: 8,
                 }}
               >
                 <View style={styles.detailsStatsRow}>

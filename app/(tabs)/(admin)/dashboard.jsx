@@ -178,6 +178,21 @@ export default function AdminDashboard() {
           </View>
           <Feather name="chevron-right" size={20} color="#9AA6C1" />
         </TouchableOpacity>
+        <TouchableOpacity
+          style={[adminStyles.card, adminStyles.rowBetween]}
+          onPress={() => router.push("/(tabs)/(admin)/auditLogs")}
+        >
+          <View style={adminStyles.row}>
+            <Feather name="activity" size={20} color="#2623D3" />
+            <View>
+              <Text style={adminStyles.name}>Security audit logs</Text>
+              <Text style={adminStyles.meta}>
+                Review login, logout & authentication events
+              </Text>
+            </View>
+          </View>
+          <Feather name="chevron-right" size={20} color="#9AA6C1" />
+        </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
   );
