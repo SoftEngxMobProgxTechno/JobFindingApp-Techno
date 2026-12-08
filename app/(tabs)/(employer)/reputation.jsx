@@ -1,22 +1,22 @@
-
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import {
-    ActivityIndicator,
-    RefreshControl,
-    ScrollView,
-    Text,
-    View,
+  ActivityIndicator,
+  RefreshControl,
+  ScrollView,
+  Text,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { TopNav } from "../../../components/Navigations";
+import styles from "../../../components/stylesEmployer";
 import {
-    getMyAccountabilityDeadlines,
-    getMyReputation,
-    getMyReputationHistory,
-    getReputationTier,
+  getMyAccountabilityDeadlines,
+  getMyReputation,
+  getMyReputationHistory,
+  getReputationTier,
 } from "../../../lib/employer/reputation";
 
 const DEADLINE_LABELS = {
@@ -155,19 +155,12 @@ export default function EmployerReputation() {
   ).length;
 
   return (
-    <SafeAreaView
-      style={{ flex: 1, backgroundColor: "#F6F8FF" }}
-      edges={["top"]}
-    >
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <TopNav />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{
-          paddingHorizontal: 18,
-          paddingTop: 18,
-          paddingBottom: 35,
-        }}
+        contentContainerStyle={styles.reputationScrollContent}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -176,106 +169,46 @@ export default function EmployerReputation() {
           />
         }
       >
-        <View style={{ marginBottom: 20 }}>
-          <Text
-            style={{
-              fontSize: 23,
-              fontWeight: "800",
-              color: "#111C4B",
-            }}
-          >
+        <View style={styles.header}>
+          <Text style={styles.reputationPageTitle}>
             Employer Reputation
           </Text>
 
-          <Text
-            style={{
-              fontSize: 13,
-              color: "#7381A2",
-              marginTop: 5,
-              lineHeight: 19,
-            }}
-          >
+          <Text style={styles.reputationPageSubtitle}>
             Track your reliability score and how consistently you handle
             applications.
           </Text>
         </View>
 
         {loading ? (
-          <View style={{ paddingVertical: 60, alignItems: "center" }}>
+          <View style={styles.reputationLoadingContainer}>
             <ActivityIndicator size="large" color="#2623D3" />
-            <Text
-              style={{
-                marginTop: 12,
-                fontSize: 13,
-                color: "#7381A2",
-              }}
-            >
+            <Text style={styles.reputationLoadingText}>
               Loading reputation...
             </Text>
           </View>
         ) : errorMessage ? (
-          <View
-            style={{
-              backgroundColor: "#FEE2E2",
-              borderRadius: 14,
-              padding: 16,
-            }}
-          >
+          <View style={styles.errorBanner}>
             <Ionicons
               name="alert-circle-outline"
               size={25}
               color="#B91C1C"
             />
 
-            <Text
-              style={{
-                fontSize: 14,
-                fontWeight: "700",
-                color: "#991B1B",
-                marginTop: 8,
-              }}
-            >
+            <Text style={styles.errorBannerTitle}>
               Unable to load reputation
             </Text>
 
-            <Text
-              style={{
-                fontSize: 12,
-                color: "#991B1B",
-                marginTop: 5,
-                lineHeight: 18,
-              }}
-            >
+            <Text style={styles.errorBannerText}>
               {errorMessage}
             </Text>
           </View>
         ) : (
           <>
             {/* Reputation Score */}
-            <View
-              style={{
-                backgroundColor: "#FFFFFF",
-                borderRadius: 18,
-                padding: 20,
-                marginBottom: 16,
-                borderWidth: 1,
-                borderColor: "#EEF0F8",
-              }}
-            >
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                }}
-              >
-                <Text
-                  style={{
-                    fontSize: 14,
-                    fontWeight: "700",
-                    color: "#56617B",
-                  }}
-                >
+            <View style={styles.reputationScoreCard}>
+              <View style={styles.reputationScoreCardHeader}>
+                <Text style={styles.reputationScoreCardTitle}>
                   Your Reputation Score
                 </Text>
 
@@ -288,44 +221,22 @@ export default function EmployerReputation() {
 
               {score !== null ? (
                 <>
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "baseline",
-                      marginTop: 12,
-                    }}
-                  >
+                  <View style={styles.reputationBigScoreRow}>
                     <Text
-                      style={{
-                        fontSize: 48,
-                        fontWeight: "900",
-                        color: scoreColor,
-                      }}
+                      style={[
+                        styles.reputationBigScore,
+                        { color: scoreColor },
+                      ]}
                     >
                       {score}
                     </Text>
 
-                    <Text
-                      style={{
-                        fontSize: 16,
-                        color: "#8993A8",
-                        fontWeight: "600",
-                        marginLeft: 5,
-                      }}
-                    >
+                    <Text style={styles.reputationBigOutOf}>
                       /100
                     </Text>
                   </View>
 
-                  <View
-                    style={{
-                      backgroundColor: "#E9ECF5",
-                      height: 10,
-                      borderRadius: 10,
-                      overflow: "hidden",
-                      marginTop: 12,
-                    }}
-                  >
+                  <View style={styles.reputationProgressBg}>
                     <View
                       style={{
                         width: `${Math.max(0, Math.min(score, 100))}%`,
@@ -337,48 +248,29 @@ export default function EmployerReputation() {
                   </View>
 
                   <View
-                    style={{
-                      alignSelf: "flex-start",
-                      backgroundColor: `${scoreColor}15`,
-                      paddingHorizontal: 12,
-                      paddingVertical: 7,
-                      borderRadius: 20,
-                      marginTop: 15,
-                    }}
+                    style={[
+                      styles.reputationTierBadge,
+                      { backgroundColor: `${scoreColor}15` },
+                    ]}
                   >
                     <Text
-                      style={{
-                        color: scoreColor,
-                        fontSize: 12,
-                        fontWeight: "800",
-                      }}
+                      style={[
+                        styles.reputationTierBadgeText,
+                        { color: scoreColor },
+                      ]}
                     >
                       {tier}
                     </Text>
                   </View>
 
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      color: "#7381A2",
-                      lineHeight: 18,
-                      marginTop: 12,
-                    }}
-                  >
+                  <Text style={styles.reputationDescription}>
                     Your score reflects how consistently you review
                     applications, communicate with applicants, and complete
                     hiring decisions.
                   </Text>
                 </>
               ) : (
-                <Text
-                  style={{
-                    fontSize: 13,
-                    color: "#7381A2",
-                    marginTop: 15,
-                    lineHeight: 19,
-                  }}
-                >
+                <Text style={styles.reputationUnavailableText}>
                   Your reputation record is not available yet. Your score
                   will appear here once your employer reputation record has
                   been initialized.
@@ -387,24 +279,11 @@ export default function EmployerReputation() {
             </View>
 
             {/* Accountability Summary */}
-            <Text
-              style={{
-                fontSize: 16,
-                fontWeight: "800",
-                color: "#111C4B",
-                marginBottom: 12,
-              }}
-            >
+            <Text style={styles.reputationOverviewTitle}>
               Accountability Overview
             </Text>
 
-            <View
-              style={{
-                flexDirection: "row",
-                gap: 9,
-                marginBottom: 22,
-              }}
-            >
+            <View style={styles.reputationSummaryRow}>
               <SummaryCard
                 label="Completed"
                 value={completedDeadlines}
@@ -436,85 +315,45 @@ export default function EmployerReputation() {
               subtitle="Track your responsibilities for each application."
             />
 
-            <View
-              style={{
-                backgroundColor: "#FFFFFF",
-                borderRadius: 16,
-                padding: 15,
-                borderWidth: 1,
-                borderColor: "#EEF0F8",
-                marginBottom: 22,
-              }}
-            >
+            <View style={styles.reputationListCard}>
               {deadlines.length === 0 ? (
                 <EmptyState message="No accountability deadlines yet. Deadlines will appear here when applicants submit applications or enter other hiring stages." />
               ) : (
                 deadlines.map((deadline, index) => {
                   const status = getDeadlineStatus(deadline);
+                  const isLast = index === deadlines.length - 1;
 
                   return (
                     <View
                       key={deadline.id}
-                      style={{
-                        paddingVertical: 13,
-                        borderBottomWidth:
-                          index === deadlines.length - 1 ? 0 : 1,
-                        borderBottomColor: "#EEF0F8",
-                      }}
+                      style={[
+                        styles.deadlineItem,
+                        isLast && styles.deadlineItemLast,
+                      ]}
                     >
-                      <View
-                        style={{
-                          flexDirection: "row",
-                          justifyContent: "space-between",
-                          alignItems: "flex-start",
-                          gap: 8,
-                        }}
-                      >
-                        <View style={{ flex: 1 }}>
-                          <Text
-                            style={{
-                              fontSize: 13,
-                              fontWeight: "700",
-                              color: "#111C4B",
-                            }}
-                          >
+                      <View style={styles.deadlineItemTop}>
+                        <View style={styles.empInfoContent}>
+                          <Text style={styles.deadlineTitle}>
                             {DEADLINE_LABELS[deadline.deadline_type] ||
                               deadline.deadline_type}
                           </Text>
 
-                          <Text
-                            style={{
-                              fontSize: 11,
-                              color: "#8993A8",
-                              marginTop: 5,
-                            }}
-                          >
+                          <Text style={styles.deadlineDueText}>
                             Due: {formatDate(deadline.due_at)}
                           </Text>
 
                           {deadline.resolved_at ? (
-                            <Text
-                              style={{
-                                fontSize: 11,
-                                color: "#15803D",
-                                marginTop: 4,
-                              }}
-                            >
+                            <Text style={styles.deadlineCompletedText}>
                               Completed: {formatDate(deadline.resolved_at)}
                             </Text>
                           ) : null}
                         </View>
 
                         <View
-                          style={{
-                            backgroundColor: status.background,
-                            borderRadius: 20,
-                            paddingHorizontal: 9,
-                            paddingVertical: 5,
-                            flexDirection: "row",
-                            alignItems: "center",
-                            gap: 4,
-                          }}
+                          style={[
+                            styles.deadlineStatusBadge,
+                            { backgroundColor: status.background },
+                          ]}
                         >
                           <MaterialCommunityIcons
                             name={status.icon}
@@ -523,11 +362,10 @@ export default function EmployerReputation() {
                           />
 
                           <Text
-                            style={{
-                              fontSize: 10,
-                              fontWeight: "800",
-                              color: status.color,
-                            }}
+                            style={[
+                              styles.deadlineStatusText,
+                              { color: status.color },
+                            ]}
                           >
                             {status.label}
                           </Text>
@@ -545,15 +383,7 @@ export default function EmployerReputation() {
               subtitle="Recent changes to your reputation score."
             />
 
-            <View
-              style={{
-                backgroundColor: "#FFFFFF",
-                borderRadius: 16,
-                padding: 15,
-                borderWidth: 1,
-                borderColor: "#EEF0F8",
-              }}
-            >
+            <View style={styles.reputationHistoryCard}>
               {history.length === 0 ? (
                 <EmptyState message="No reputation activity has been recorded yet. Your score changes will appear here." />
               ) : (
@@ -561,33 +391,33 @@ export default function EmployerReputation() {
                   const points = Number(item.points_change || 0);
                   const positive = points > 0;
                   const neutral = points === 0;
+                  const isLast = index === history.length - 1;
+
+                  const iconBg = positive
+                    ? "#DCFCE7"
+                    : neutral
+                      ? "#EEF2FF"
+                      : "#FEE2E2";
+
+                  const pointColor = positive
+                    ? "#15803D"
+                    : neutral
+                      ? "#7381A2"
+                      : "#B91C1C";
 
                   return (
                     <View
                       key={item.id}
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "flex-start",
-                        gap: 11,
-                        paddingVertical: 13,
-                        borderBottomWidth:
-                          index === history.length - 1 ? 0 : 1,
-                        borderBottomColor: "#EEF0F8",
-                      }}
+                      style={[
+                        styles.historyItem,
+                        isLast && styles.historyItemLast,
+                      ]}
                     >
                       <View
-                        style={{
-                          width: 34,
-                          height: 34,
-                          borderRadius: 17,
-                          backgroundColor: positive
-                            ? "#DCFCE7"
-                            : neutral
-                              ? "#EEF2FF"
-                              : "#FEE2E2",
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
+                        style={[
+                          styles.historyIconCircle,
+                          { backgroundColor: iconBg },
+                        ]}
                       >
                         <Ionicons
                           name={
@@ -608,51 +438,28 @@ export default function EmployerReputation() {
                         />
                       </View>
 
-                      <View style={{ flex: 1 }}>
-                        <Text
-                          style={{
-                            fontSize: 13,
-                            fontWeight: "700",
-                            color: "#111C4B",
-                          }}
-                        >
+                      <View style={styles.empInfoContent}>
+                        <Text style={styles.historyTitle}>
                           {item.description || "Reputation updated"}
                         </Text>
 
-                        <Text
-                          style={{
-                            fontSize: 11,
-                            color: "#8993A8",
-                            marginTop: 4,
-                          }}
-                        >
+                        <Text style={styles.historyDate}>
                           {formatDate(item.created_at)}
                         </Text>
 
                         {item.score_after !== null &&
                         item.score_after !== undefined ? (
-                          <Text
-                            style={{
-                              fontSize: 11,
-                              color: "#7381A2",
-                              marginTop: 4,
-                            }}
-                          >
+                          <Text style={styles.historyScoreAfter}>
                             Score after: {item.score_after}/100
                           </Text>
                         ) : null}
                       </View>
 
                       <Text
-                        style={{
-                          fontSize: 13,
-                          fontWeight: "800",
-                          color: positive
-                            ? "#15803D"
-                            : neutral
-                              ? "#7381A2"
-                              : "#B91C1C",
-                        }}
+                        style={[
+                          styles.historyPoints,
+                          { color: pointColor },
+                        ]}
                       >
                         {positive ? "+" : ""}
                         {points}
@@ -664,22 +471,8 @@ export default function EmployerReputation() {
             </View>
 
             {/* Score Guide */}
-            <View
-              style={{
-                marginTop: 22,
-                backgroundColor: "#EEF2FF",
-                borderRadius: 15,
-                padding: 16,
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: 14,
-                  fontWeight: "800",
-                  color: "#2623D3",
-                  marginBottom: 10,
-                }}
-              >
+            <View style={styles.reputationGuideCard}>
+              <Text style={styles.reputationGuideTitle}>
                 Reputation Score Guide
               </Text>
 
@@ -698,25 +491,12 @@ export default function EmployerReputation() {
 
 function SummaryCard({ label, value, color, background, icon }) {
   return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: "#FFFFFF",
-        borderRadius: 13,
-        borderWidth: 1,
-        borderColor: "#EEF0F8",
-        padding: 11,
-      }}
-    >
+    <View style={styles.reputationSummaryCard}>
       <View
-        style={{
-          width: 29,
-          height: 29,
-          borderRadius: 10,
-          backgroundColor: background,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
+        style={[
+          styles.reputationSummaryIconBox,
+          { backgroundColor: background },
+        ]}
       >
         <MaterialCommunityIcons
           name={icon}
@@ -725,108 +505,43 @@ function SummaryCard({ label, value, color, background, icon }) {
         />
       </View>
 
-      <Text
-        style={{
-          fontSize: 22,
-          fontWeight: "900",
-          color: "#111C4B",
-          marginTop: 9,
-        }}
-      >
-        {value}
-      </Text>
+      <Text style={styles.reputationSummaryValue}>{value}</Text>
 
-      <Text
-        style={{
-          fontSize: 10,
-          fontWeight: "700",
-          color: "#7381A2",
-          marginTop: 2,
-        }}
-      >
-        {label}
-      </Text>
+      <Text style={styles.reputationSummaryLabel}>{label}</Text>
     </View>
   );
 }
 
 function SectionHeader({ title, subtitle }) {
   return (
-    <View style={{ marginBottom: 11 }}>
-      <Text
-        style={{
-          fontSize: 16,
-          fontWeight: "800",
-          color: "#111C4B",
-        }}
-      >
-        {title}
-      </Text>
+    <View style={styles.reputationSectionHeader}>
+      <Text style={styles.reputationSectionTitle}>{title}</Text>
 
-      <Text
-        style={{
-          fontSize: 12,
-          color: "#7381A2",
-          marginTop: 4,
-        }}
-      >
-        {subtitle}
-      </Text>
+      <Text style={styles.reputationSectionSubtitle}>{subtitle}</Text>
     </View>
   );
 }
 
 function EmptyState({ message }) {
   return (
-    <View style={{ paddingVertical: 18, alignItems: "center" }}>
+    <View style={styles.reputationEmptyBox}>
       <MaterialCommunityIcons
         name="clipboard-text-clock-outline"
         size={28}
         color="#A1AAC0"
       />
 
-      <Text
-        style={{
-          fontSize: 12,
-          color: "#7381A2",
-          textAlign: "center",
-          lineHeight: 18,
-          marginTop: 9,
-        }}
-      >
-        {message}
-      </Text>
+      <Text style={styles.reputationEmptyText}>{message}</Text>
     </View>
   );
 }
 
 function TierRow({ label, range }) {
   return (
-    <View
-      style={{
-        flexDirection: "row",
-        justifyContent: "space-between",
-        paddingVertical: 5,
-      }}
-    >
-      <Text
-        style={{
-          fontSize: 12,
-          color: "#39456A",
-        }}
-      >
-        {label}
-      </Text>
+    <View style={styles.tierRow}>
+      <Text style={styles.tierLabel}>{label}</Text>
 
-      <Text
-        style={{
-          fontSize: 12,
-          fontWeight: "800",
-          color: "#2623D3",
-        }}
-      >
-        {range}
-      </Text>
+      <Text style={styles.tierRange}>{range}</Text>
     </View>
   );
 }

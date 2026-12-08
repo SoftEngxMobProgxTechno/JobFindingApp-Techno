@@ -1,4 +1,3 @@
-
 import { Feather, Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
@@ -18,7 +17,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { TopNav } from "../../../components/Navigations";
 import ProfileAvatar from "../../../components/ProfileAvatar";
-import styles from "../../../components/stylesIn";
+import styles from "../../../components/stylesEmployer";
 import { useAuth } from "../../../context/AuthContext";
 import { useAvatarUpload } from "../../../hooks/use-avatar-upload";
 import { supabase } from "../../../lib/supabase";
@@ -555,19 +554,9 @@ export default function EmployerProfile() {
         ) : (
           <>
             {/* Account Header */}
-            <View style={[styles.empProfileCard, { position: "relative" }]}>
+            <View style={styles.empProfileCard}>
               <TouchableOpacity
-                style={{
-                  position: "absolute",
-                  top: 10,
-                  right: 10,
-                  width: 36,
-                  height: 36,
-                  borderRadius: 12,
-                  backgroundColor: "#4947E8",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
+                style={styles.empQuickEditBtn}
                 onPress={startEdit}
                 accessibilityLabel="Edit profile"
               >
@@ -719,7 +708,7 @@ export default function EmployerProfile() {
                   <Feather name="settings" size={20} color="#2623D3" />
                 </View>
 
-                <View style={{ flex: 1 }}>
+                <View style={styles.empInfoContent}>
                   <Text style={styles.profileMenuLabel}>
                     Settings & Security
                   </Text>
@@ -747,23 +736,19 @@ export default function EmployerProfile() {
 
                 <View
                   style={[
-                    styles.profileRoleBadge,
-                    {
-                      marginTop: 0,
-                      backgroundColor: billingInfo.subscription
-                        ? "#DCFCE7"
-                        : "#F1F5F9",
-                    },
+                    styles.empRoleBadge,
+                    styles.billingPlanBadge,
+                    billingInfo.subscription
+                      ? styles.billingPlanBadgeActive
+                      : styles.billingPlanBadgeInactive,
                   ]}
                 >
                   <Text
                     style={[
-                      styles.profileRoleText,
-                      {
-                        color: billingInfo.subscription
-                          ? "#15803D"
-                          : "#64748B",
-                      },
+                      styles.empRoleText,
+                      billingInfo.subscription
+                        ? styles.billingPlanBadgeTextActive
+                        : styles.billingPlanBadgeTextInactive,
                     ]}
                   >
                     {billingInfo.subscription ? "ACTIVE" : "NO PLAN"}
@@ -781,7 +766,7 @@ export default function EmployerProfile() {
 
               {billingInfo.subscription ? (
                 <>
-                  <View style={{ marginTop: 14, marginBottom: 8 }}>
+                  <View style={styles.billingUsageSection}>
                     <View style={styles.profileCompletionTop}>
                       <Text style={styles.profileCompletionTitle}>
                         Monthly Usage
@@ -812,7 +797,7 @@ export default function EmployerProfile() {
                   <Text
                     style={[
                       styles.profileCompletionHint,
-                      { color: "#15803D", fontWeight: "700" },
+                      styles.billingRemainingText,
                     ]}
                   >
                     {billingInfo.remaining} monthly posts remaining
@@ -835,30 +820,15 @@ export default function EmployerProfile() {
             </View>
 
             {/* Available Subscription Plans */}
-            <Text style={[styles.empSectionTitle, { marginTop: 6 }]}>
+            <Text style={[styles.empSectionTitle, styles.empPlansSectionTitle]}>
               Available Subscription Plans
             </Text>
 
             {SUBSCRIPTION_PLANS.map((plan) => (
               <View key={plan.name} style={styles.profilePanel}>
                 {plan.popular && (
-                  <View
-                    style={{
-                      alignSelf: "flex-start",
-                      backgroundColor: "#EEF2FF",
-                      paddingHorizontal: 10,
-                      paddingVertical: 4,
-                      borderRadius: 12,
-                      marginBottom: 8,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        color: "#2623D3",
-                        fontSize: 10,
-                        fontWeight: "800",
-                      }}
-                    >
+                  <View style={styles.recommendedBadge}>
+                    <Text style={styles.recommendedBadgeText}>
                       RECOMMENDED
                     </Text>
                   </View>
@@ -866,66 +836,29 @@ export default function EmployerProfile() {
 
                 <Text style={styles.profileName}>{plan.name}</Text>
 
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "baseline",
-                    marginTop: 4,
-                    marginBottom: 6,
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontSize: 24,
-                      fontWeight: "800",
-                      color: "#2623D3",
-                    }}
-                  >
-                    ₱{plan.price}
-                  </Text>
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      color: "#7381A2",
-                      marginLeft: 4,
-                    }}
-                  >
-                    / month
-                  </Text>
+                <View style={styles.planPriceRow}>
+                  <Text style={styles.planPriceText}>₱{plan.price}</Text>
+                  <Text style={styles.planIntervalText}>/ month</Text>
                 </View>
 
                 <Text style={styles.profileBio}>{plan.description}</Text>
 
-                <View style={{ gap: 6, marginTop: 10, marginBottom: 14 }}>
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 6,
-                    }}
-                  >
-                    <Ionicons
-                      name="checkmark-circle"
-                      size={15}
-                      color="#15803D"
-                    />
-                    <Text
-                      style={{
-                        fontSize: 12,
-                        color: "#111C4B",
-                        fontWeight: "600",
-                      }}
-                    >
-                      {plan.limit} job postings per month
-                    </Text>
-                  </View>
+                <View style={styles.planFeatureRow}>
+                  <Ionicons
+                    name="checkmark-circle"
+                    size={15}
+                    color="#15803D"
+                  />
+                  <Text style={styles.planFeatureText}>
+                    {plan.limit} job postings per month
+                  </Text>
                 </View>
 
                 <TouchableOpacity
                   style={[
                     styles.profileSaveBtn,
-                    plan.popular ? {} : { backgroundColor: "#64748B" },
-                    activatingPlan && { opacity: 0.6 },
+                    !plan.popular && styles.profileSaveBtnSecondary,
+                    activatingPlan && styles.profileSaveBtnDisabled,
                   ]}
                   onPress={() => handleActivatePlan(plan)}
                   disabled={!!activatingPlan}
