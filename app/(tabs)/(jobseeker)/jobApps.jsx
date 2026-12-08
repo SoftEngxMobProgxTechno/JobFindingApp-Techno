@@ -103,7 +103,8 @@ export default function JobApps() {
                   salary,
                   status,
                   profiles:employer_id (
-                    name
+                    name,
+                    avatar_url
                   )
                 `)
                 .in("id", jobIds);
@@ -150,7 +151,26 @@ export default function JobApps() {
             }
           }
 
-          // 4. Map applications and resolve company names
+          // 4. Fetch employer reputation scores
+          let reputationByEmployer = {};
+
+          if (employerIds.length > 0) {
+            const {
+              data: reputationRows,
+              error: reputationError,
+            } = await supabase
+              .from("employer_reputation")
+              .select("employer_id, score")
+              .in("employer_id", employerIds);
+
+            if (!reputationError && reputationRows) {
+              reputationRows.forEach((row) => {
+                reputationByEmployer[row.employer_id] = Number(row.score);
+              });
+            }
+          }
+
+          // 5. Map applications and resolve company names & reputation scores
           const mapped = (data || []).map((row) => {
             const relatedJob = jobs.find(
               (job) => job.id === row.job_id
@@ -160,9 +180,12 @@ export default function JobApps() {
               companyMap[relatedJob?.employer_id];
 
             const profileName = relatedJob?.profiles?.name;
+            const profileAvatar = relatedJob?.profiles?.avatar_url || null;
 
             const resolvedCompanyName =
               verifiedCompany || profileName || "Employer";
+
+            const score = reputationByEmployer[relatedJob?.employer_id];
 
             return {
               application: {
@@ -183,11 +206,13 @@ export default function JobApps() {
                   relatedJob?.location || "Unknown location",
                 company: resolvedCompanyName,
                 company_name: resolvedCompanyName,
+                avatar_url: profileAvatar,
                 type: relatedJob?.job_type || "",
                 salary: relatedJob?.salary || "",
                 status: relatedJob?.status || "Unavailable",
                 icon: "briefcase-outline",
                 color: "#E9ECFF",
+                reputation_score: Number.isFinite(score) ? score : null,
               },
             };
           });
@@ -390,54 +415,24 @@ export default function JobApps() {
           </View>
         ) : (
           <View style={{ gap: 12 }}>
-            {visible.map(({ application, job }) => {
-              const isClosed = job.status === "Closed";
-
-              return (
-                <View
-                  key={application.id}
-                  style={{ marginBottom: 14 }}
-                >
-                  {/* Job Status */}
-                  <View
-                    style={{
-                      alignSelf: "flex-start",
-                      backgroundColor: isClosed
-                        ? "#FEE4E2"
-                        : "#D1FADF",
-                      paddingHorizontal: 10,
-                      paddingVertical: 5,
-                      borderRadius: 20,
-                      marginBottom: 7,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 11,
-                        fontWeight: "700",
-                        color: isClosed
-                          ? "#B42318"
-                          : "#027A48",
-                      }}
-                    >
-                      Job: {job.status}
-                    </Text>
-                  </View>
-
-                  {/* Application Card */}
-                  <ApplicationCard
-                    job={job}
-                    application={application}
-                    onPress={() =>
-                      router.push({
-                        pathname: "/jobseekerModal/details/[id]",
-                        params: { id: String(job.id) },
-                      })
-                    }
-                  />
-                </View>
-              );
-            })}
+            {visible.map(({ application, job }) => (
+              <View
+                key={application.id}
+                style={{ marginBottom: 14 }}
+              >
+                {/* Application Card */}
+                <ApplicationCard
+                  job={job}
+                  application={application}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/jobseekerModal/details/[id]",
+                      params: { id: String(job.id) },
+                    })
+                  }
+                />
+              </View>
+            ))}
           </View>
         )}
       </ScrollView>

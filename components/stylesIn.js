@@ -506,7 +506,7 @@ const styles = StyleSheet.create({
     width: 52,
     height: 53,
     backgroundColor: "#FFFFFF",
-    borderRadius: 10,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -859,7 +859,11 @@ const styles = StyleSheet.create({
     padding: 10,
     borderWidth: 1,
     borderColor: "#EEF0F8",
-    gap: 10,
+    gap: 6,
+  },
+  textCont:{
+    flexDirection:"column",
+    justifyContent: "space-between",
   },
   detailsStatIconBox: {
     width: 38,

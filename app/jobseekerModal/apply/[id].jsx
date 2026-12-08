@@ -5,9 +5,11 @@ import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -77,10 +79,13 @@ export default function ApplyForJob() {
         .select(`
           id,
           title,
+          location,
+          job_type,
           employer_id,
           status,
           profiles:employer_id (
-            name
+            name,
+            avatar_url
           )
         `)
         .eq("id", id)
@@ -227,7 +232,6 @@ export default function ApplyForJob() {
         );
       }
     } catch (error) {
-
       Alert.alert(
         "Attachment Failed",
         "We couldn't open those files. Please try again."
@@ -262,7 +266,6 @@ export default function ApplyForJob() {
 
       return fileData;
     } catch (error) {
-
       throw new Error(
         `Cannot read "${attachment.name}". Please select the file again.`
       );
@@ -437,9 +440,6 @@ export default function ApplyForJob() {
         ]
       );
     } catch (error) {
-
-      // Limpyo lang kung wala pa gisulayan ang DB insert.
-      // Dili tangtangon ang files kung posible nga na-save na.
       if (
         !applicationSaved &&
         !insertAttempted &&
@@ -476,241 +476,292 @@ export default function ApplyForJob() {
   };
 
   const applied = alreadyApplied || (job ? hasApplied(job.id) : false);
+  const companyName = job?.profiles?.name || "Employer";
+  const avatarUrl = job?.profiles?.avatar_url || null;
+  const initials =
+    companyName
+      .split(" ")
+      .filter(Boolean)
+      .map((part) => part[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase() || "CO";
 
   return (
     <SafeAreaView
       style={styles.container}
       edges={["top", "bottom"]}
     >
-      <View style={styles.topBar}>
+      <StatusBar barStyle="light-content" backgroundColor="#2623D3" />
+
+      {/* Matched Job Details Header Banner */}
+      <View style={styles.headerBanner}>
         <TouchableOpacity
           style={styles.backBtn}
           onPress={() => router.back()}
+          activeOpacity={0.75}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
         >
-          <Feather
-            name="arrow-left"
-            size={22}
-            color="#14204A"
-          />
+          <Feather name="arrow-left" size={22} color="#FFFFFF" />
         </TouchableOpacity>
 
-        <Text style={styles.topTitle}>
-          Apply for Job
-        </Text>
+        <Text style={styles.topTitle}>Apply for Job</Text>
 
-        <View style={{ width: 42 }} />
+        <View style={styles.headerSpacer} />
       </View>
 
       {loadingJob ? (
-        <ActivityIndicator
-          size="large"
-          color="#2623D3"
-          style={{ marginTop: 40 }}
-        />
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color="#2623D3" />
+        </View>
       ) : !job ? (
         <View style={styles.center}>
-          <Text style={styles.jobTitle}>
-            Job not found
-          </Text>
+          <View style={styles.emptyCard}>
+            <MaterialCommunityIcons
+              name="briefcase-off-outline"
+              size={34}
+              color="#94A3B8"
+            />
+            <Text style={styles.emptyTitle}>Job not found</Text>
+            <Text style={styles.emptySub}>
+              This position may be closed or unavailable.
+            </Text>
+          </View>
         </View>
       ) : (
         <KeyboardAvoidingView
           style={{ flex: 1 }}
-          behavior={
-            Platform.OS === "ios"
-              ? "padding"
-              : undefined
-          }
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          keyboardVerticalOffset={Platform.OS === "ios" ? 12 : 0}
         >
           <ScrollView
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            <Text
-              style={styles.jobTitle}
-              numberOfLines={1}
-            >
-              {job.title}
-            </Text>
+            {/* Target Role Summary Card with Mesh Accents */}
+            <View style={styles.roleSummaryCard}>
+              <View style={styles.glowTopLeft} />
+              <View style={styles.glowBottomRight} />
 
-            <Text style={styles.jobCompany}>
-              {job.profiles?.name || "Employer"}
-            </Text>
-
-            <Text style={styles.label}>
-              Full Name
-            </Text>
-
-            <TextInput
-              style={[
-                styles.input,
-                errors.fullName && styles.inputError,
-              ]}
-              placeholder="John Doe"
-              placeholderTextColor="#9AA1B2"
-              value={fullName}
-              onChangeText={(text) => {
-                setFullName(text);
-                clearError("fullName");
-              }}
-            />
-
-            {!!errors.fullName && (
-              <Text style={styles.error}>
-                {errors.fullName}
-              </Text>
-            )}
-
-            <Text style={styles.label}>
-              Email
-            </Text>
-
-            <TextInput
-              style={[
-                styles.input,
-                errors.email && styles.inputError,
-              ]}
-              placeholder="example@gmail.com"
-              placeholderTextColor="#9AA1B2"
-              value={email}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              onChangeText={(text) => {
-                setEmail(text);
-                clearError("email");
-              }}
-            />
-
-            {!!errors.email && (
-              <Text style={styles.error}>
-                {errors.email}
-              </Text>
-            )}
-
-            <Text style={styles.label}>
-              Attachments ({attachments.length}/{MAX_FILES})
-            </Text>
-
-            <Text style={styles.uploadHint}>
-              Add your resume or other supporting documents.
-              PDF, DOC, DOCX, JPG, PNG (10 MB each).
-            </Text>
-
-            <TouchableOpacity
-              style={[
-                styles.upload,
-                errors.attachments && styles.inputError,
-              ]}
-              activeOpacity={0.8}
-              onPress={pickAttachments}
-              disabled={attachments.length >= MAX_FILES || submitting}
-            >
-              <MaterialCommunityIcons
-                name="file-plus-outline"
-                size={34}
-                color="#2623D3"
-              />
-
-              <Text style={styles.uploadText}>
-                {attachments.length >= MAX_FILES
-                  ? "Maximum attachments reached"
-                  : "Add Attachments"}
-              </Text>
-            </TouchableOpacity>
-
-            {!!errors.attachments && (
-              <Text style={styles.error}>
-                {errors.attachments}
-              </Text>
-            )}
-
-            {attachments.map((file) => (
-              <View
-                key={file.uri}
-                style={styles.fileRow}
-              >
-                <Feather
-                  name="file-text"
-                  size={20}
-                  color="#2623D3"
-                />
-
-                <View style={styles.fileInfo}>
-                  <Text
-                    style={styles.fileName}
-                    numberOfLines={1}
-                  >
-                    {file.name}
-                  </Text>
-
-                  <Text style={styles.fileSize}>
-                    {formatSize(file.size)}
-                  </Text>
+              <View style={styles.roleTopRow}>
+                <View
+                  style={[
+                    styles.avatarBox,
+                    {
+                      backgroundColor: avatarUrl ? "transparent" : "#FFD166",
+                    },
+                  ]}
+                >
+                  {avatarUrl ? (
+                    <Image
+                      source={{ uri: avatarUrl }}
+                      style={styles.avatarImage}
+                    />
+                  ) : (
+                    <Text style={styles.avatarInitials}>{initials}</Text>
+                  )}
                 </View>
 
-                <TouchableOpacity
-                  onPress={() =>
-                    removeAttachment(file.uri)
-                  }
-                  disabled={submitting}
-                  accessibilityLabel={`Remove ${file.name}`}
-                  style={styles.removeButton}
-                >
-                  <Feather
-                    name="x"
-                    size={20}
-                    color="#B42318"
-                  />
-                </TouchableOpacity>
+                <View style={styles.roleTextCol}>
+                  <View style={styles.pillRow}>
+                    <View style={styles.activePill}>
+                      <Text style={styles.activePillText}>OPEN</Text>
+                    </View>
+                    {!!job.job_type && (
+                      <View style={styles.typePill}>
+                        <Text style={styles.typePillText}>{job.job_type}</Text>
+                      </View>
+                    )}
+                  </View>
+
+                  <Text style={styles.jobTitle} numberOfLines={2}>
+                    {job.title}
+                  </Text>
+
+                  <Text style={styles.jobCompany} numberOfLines={1}>
+                    {companyName}
+                    {job.location ? ` · ${job.location}` : ""}
+                  </Text>
+                </View>
               </View>
-            ))}
+            </View>
 
-            <Text style={styles.label}>
-              Add Text
-            </Text>
+            {/* Section 1: Applicant Details */}
+            <View style={styles.sectionCard}>
+              <View style={styles.sectionHeader}>
+                <Feather name="user" size={16} color="#2623D3" />
+                <Text style={styles.sectionTitle}>Applicant Details</Text>
+              </View>
 
-            <TextInput
-              style={[
-                styles.input,
-                styles.textArea,
-              ]}
-              placeholder="Write Something here.."
-              placeholderTextColor="#9AA1B2"
-              value={note}
-              onChangeText={setNote}
-              multiline
-              textAlignVertical="top"
-            />
+              <Text style={styles.label}>Full Name</Text>
+              <TextInput
+                style={[
+                  styles.input,
+                  errors.fullName && styles.inputError,
+                ]}
+                placeholder="Enter your full legal name"
+                placeholderTextColor="#9AA1B2"
+                value={fullName}
+                onChangeText={(text) => {
+                  setFullName(text);
+                  clearError("fullName");
+                }}
+              />
+              {!!errors.fullName && (
+                <Text style={styles.error}>{errors.fullName}</Text>
+              )}
+
+              <Text style={styles.label}>Email Address</Text>
+              <TextInput
+                style={[
+                  styles.input,
+                  errors.email && styles.inputError,
+                ]}
+                placeholder="example@email.com"
+                placeholderTextColor="#9AA1B2"
+                value={email}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                onChangeText={(text) => {
+                  setEmail(text);
+                  clearError("email");
+                }}
+              />
+              {!!errors.email && (
+                <Text style={styles.error}>{errors.email}</Text>
+              )}
+            </View>
+
+            {/* Section 2: Credentials & Attachments */}
+            <View style={styles.sectionCard}>
+              <View style={styles.sectionHeaderRowBetween}>
+                <View style={styles.sectionHeader}>
+                  <Feather name="paperclip" size={16} color="#2623D3" />
+                  <Text style={styles.sectionTitle}>Supporting Documents</Text>
+                </View>
+
+                <View style={styles.countBadge}>
+                  <Text style={styles.countBadgeText}>
+                    {attachments.length}/{MAX_FILES}
+                  </Text>
+                </View>
+              </View>
+
+              <Text style={styles.uploadHint}>
+                Attach your resume, CV, or credentials. Accepted: PDF, DOC,
+                DOCX, JPG, PNG (up to 10 MB each).
+              </Text>
+
+              <TouchableOpacity
+                style={[
+                  styles.uploadBox,
+                  errors.attachments && styles.inputError,
+                  attachments.length >= MAX_FILES && styles.uploadDisabled,
+                ]}
+                activeOpacity={0.8}
+                onPress={pickAttachments}
+                disabled={attachments.length >= MAX_FILES || submitting}
+              >
+                <View style={styles.uploadIconCircle}>
+                  <MaterialCommunityIcons
+                    name="file-plus-outline"
+                    size={26}
+                    color="#2623D3"
+                  />
+                </View>
+
+                <Text style={styles.uploadText}>
+                  {attachments.length >= MAX_FILES
+                    ? "Maximum attachments reached"
+                    : "Select Files to Attach"}
+                </Text>
+
+                <Text style={styles.uploadSubtext}>
+                  Tap to browse your device storage
+                </Text>
+              </TouchableOpacity>
+
+              {!!errors.attachments && (
+                <Text style={styles.error}>{errors.attachments}</Text>
+              )}
+
+              {attachments.map((file) => (
+                <View key={file.uri} style={styles.fileRow}>
+                  <View style={styles.fileIconBadge}>
+                    <Feather name="file-text" size={18} color="#2623D3" />
+                  </View>
+
+                  <View style={styles.fileInfo}>
+                    <Text style={styles.fileName} numberOfLines={1}>
+                      {file.name}
+                    </Text>
+                    <Text style={styles.fileSize}>{formatSize(file.size)}</Text>
+                  </View>
+
+                  <TouchableOpacity
+                    onPress={() => removeAttachment(file.uri)}
+                    disabled={submitting}
+                    accessibilityLabel={`Remove ${file.name}`}
+                    style={styles.removeButton}
+                  >
+                    <Feather name="x" size={18} color="#B42318" />
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+
+            {/* Section 3: Cover / Application Note */}
+            <View style={styles.sectionCard}>
+              <View style={styles.sectionHeader}>
+                <Feather name="edit-3" size={16} color="#2623D3" />
+                <Text style={styles.sectionTitle}>Application Letter</Text>
+              </View>
+
+              <Text style={styles.uploadHint}>
+                Highlight relevant experience, availability, or why you fit this
+                role.
+              </Text>
+
+              <TextInput
+                style={[styles.input, styles.textArea]}
+                placeholder="Write a brief, formal note to the hiring team..."
+                placeholderTextColor="#9AA1B2"
+                value={note}
+                onChangeText={setNote}
+                multiline
+                textAlignVertical="top"
+              />
+            </View>
           </ScrollView>
 
+          {/* Bottom Action Footer */}
           <View style={styles.footer}>
             {applied && cooldownUntil && (
-              <Text style={{ color: "#B42318", textAlign: "center", marginBottom: 8 }}>
+              <Text style={styles.cooldownText}>
                 You can reapply on {cooldownUntil.toLocaleDateString()}.
               </Text>
             )}
+
             <TouchableOpacity
               style={[
                 styles.submit,
-                (applied || submitting || checkingApplication) && {
-                  backgroundColor: "#A1AAC0",
-                },
+                (applied || submitting || checkingApplication) &&
+                  styles.submitDisabled,
               ]}
-              activeOpacity={0.8}
-              disabled={
-                applied || submitting || checkingApplication
-              }
+              activeOpacity={0.85}
+              disabled={applied || submitting || checkingApplication}
               onPress={handleSubmit}
             >
               <Text style={styles.submitText}>
                 {submitting
-                  ? "Submitting..."
+                  ? "Submitting Application..."
                   : checkingApplication
-                    ? "Checking..."
+                    ? "Checking Status..."
                     : applied
-                      ? "Applied"
-                      : "Submit"}
+                      ? "Application Submitted"
+                      : "Submit Application"}
               </Text>
             </TouchableOpacity>
           </View>
@@ -723,142 +774,336 @@ export default function ApplyForJob() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "#2623D3",
   },
-  topBar: {
+  headerBanner: {
+    backgroundColor: "#2623D3",
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 10,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingVertical: 12,
   },
   backBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    borderWidth: 1,
-    borderColor: "#E6E9F2",
+    width: 32,
+    height: 32,
     alignItems: "center",
     justifyContent: "center",
   },
   topTitle: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#14204A",
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#FFFFFF",
+  },
+  headerSpacer: {
+    width: 32,
+    height: 32,
   },
   center: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    padding: 12,
+    padding: 20,
+    backgroundColor: "#F6F8FF",
+  },
+  emptyCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 18,
+    padding: 24,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#EEF0F8",
+    gap: 8,
+    width: "100%",
+  },
+  emptyTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#111C4B",
+  },
+  emptySub: {
+    fontSize: 13,
+    color: "#7381A2",
+    textAlign: "center",
   },
   content: {
-    paddingHorizontal: 20,
-    paddingBottom: 24,
+    padding: 16,
+    paddingBottom: 28,
+    gap: 14,
+    backgroundColor: "#F6F8FF",
+    flexGrow: 1,
   },
-  jobTitle: {
-    fontSize: 18,
+  roleSummaryCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: "#E4E8F5",
+    overflow: "hidden",
+    position: "relative",
+  },
+  glowTopLeft: {
+    position: "absolute",
+    top: -32,
+    left: -32,
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: "#EEF2FF",
+    opacity: 0.9,
+    pointerEvents: "none",
+  },
+  glowBottomRight: {
+    position: "absolute",
+    bottom: -45,
+    right: -35,
+    width: 115,
+    height: 115,
+    borderRadius: 60,
+    backgroundColor: "#E0E7FF",
+    opacity: 0.5,
+    pointerEvents: "none",
+  },
+  roleTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    zIndex: 1,
+  },
+  avatarBox: {
+    width: 52,
+    height: 52,
+    borderRadius: 15,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  avatarImage: {
+    width: "100%",
+    height: "100%",
+  },
+  avatarInitials: {
+    fontSize: 15,
     fontWeight: "800",
     color: "#111C4B",
-    marginTop: 8,
+  },
+  roleTextCol: {
+    flex: 1,
+    gap: 4,
+  },
+  pillRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flexWrap: "wrap",
+  },
+  activePill: {
+    backgroundColor: "#DCFCE7",
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  activePillText: {
+    fontSize: 9,
+    fontWeight: "800",
+    color: "#166534",
+    letterSpacing: 0.4,
+  },
+  typePill: {
+    backgroundColor: "#EEF2FF",
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  typePillText: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: "#2623D3",
+  },
+  jobTitle: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: "#111C4B",
   },
   jobCompany: {
-    fontSize: 13,
+    fontSize: 12,
+    fontWeight: "600",
     color: "#5B6788",
-    marginTop: 2,
-    marginBottom: 8,
+  },
+  sectionCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: "#EEF0F8",
+  },
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  sectionHeaderRowBetween: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  sectionTitle: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: "#111C4B",
+  },
+  countBadge: {
+    backgroundColor: "#EEF2FF",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  countBadgeText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#2623D3",
   },
   label: {
     fontSize: 12,
-    fontWeight: "600",
+    fontWeight: "700",
     color: "#14204A",
-    marginTop: 16,
-    marginBottom: 8,
+    marginTop: 14,
+    marginBottom: 6,
   },
   input: {
-    backgroundColor: "#F5F5F5",
-    borderRadius: 10,
+    backgroundColor: "#F8FAFC",
+    borderRadius: 12,
     paddingHorizontal: 14,
-    height: 46,
+    height: 48,
     fontSize: 13,
     color: "#111C4B",
     borderWidth: 1,
-    borderColor: "transparent",
+    borderColor: "#E2E8F0",
   },
   inputError: {
     borderColor: "#B42318",
+    backgroundColor: "#FFF8F8",
   },
   textArea: {
-    height: 180,
-    paddingTop: 14,
-  },
-  upload: {
-    height: 100,
-    backgroundColor: "#F5F5F5",
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingHorizontal: 16,
-    borderWidth: 1,
-    borderColor: "transparent",
-  },
-  uploadText: {
-    fontSize: 12,
-    color: "#5B6788",
-    maxWidth: "90%",
+    height: 140,
+    paddingTop: 12,
+    marginTop: 6,
   },
   uploadHint: {
     fontSize: 11,
-    color: "#8993A8",
-    marginBottom: 8,
+    color: "#7381A2",
+    marginTop: 6,
+    marginBottom: 10,
+    lineHeight: 17,
+  },
+  uploadBox: {
+    backgroundColor: "#F6F8FF",
+    borderRadius: 14,
+    paddingVertical: 18,
+    paddingHorizontal: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+    borderColor: "#C7D2FE",
+  },
+  uploadDisabled: {
+    opacity: 0.6,
+  },
+  uploadIconCircle: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: "#EEF2FF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  uploadText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#2623D3",
+  },
+  uploadSubtext: {
+    fontSize: 11,
+    color: "#7381A2",
   },
   fileRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    backgroundColor: "#F5F5F5",
+    gap: 10,
+    backgroundColor: "#F8FAFC",
+    borderRadius: 12,
+    padding: 10,
+    marginTop: 10,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+  },
+  fileIconBadge: {
+    width: 36,
+    height: 36,
     borderRadius: 10,
-    padding: 12,
-    marginTop: 8,
+    backgroundColor: "#EEF2FF",
+    alignItems: "center",
+    justifyContent: "center",
   },
   fileInfo: {
     flex: 1,
   },
   fileName: {
     fontSize: 12,
-    fontWeight: "600",
-    color: "#14204A",
+    fontWeight: "700",
+    color: "#111C4B",
   },
   fileSize: {
     fontSize: 11,
-    color: "#8993A8",
-    marginTop: 3,
+    color: "#7381A2",
+    marginTop: 2,
   },
   removeButton: {
-    padding: 6,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "#FEE4E2",
+    alignItems: "center",
+    justifyContent: "center",
   },
   error: {
-    fontSize: 12,
+    fontSize: 11,
+    fontWeight: "600",
     color: "#B42318",
-    marginTop: 6,
+    marginTop: 5,
   },
   footer: {
     backgroundColor: "#FFFFFF",
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingTop: 12,
-    paddingBottom: 10,
+    paddingBottom: 14,
+    borderTopWidth: 1,
+    borderTopColor: "#EEF0F8",
+  },
+  cooldownText: {
+    color: "#B42318",
+    fontSize: 12,
+    fontWeight: "600",
+    textAlign: "center",
+    marginBottom: 8,
   },
   submit: {
     backgroundColor: "#2623D3",
-    borderRadius: 25,
+    borderRadius: 14,
     height: 50,
     alignItems: "center",
     justifyContent: "center",
   },
+  submitDisabled: {
+    backgroundColor: "#A1AAC0",
+  },
   submitText: {
     color: "#FFFFFF",
-    fontSize: 15,
-    fontWeight: "700",
+    fontSize: 14,
+    fontWeight: "800",
+    letterSpacing: 0.3,
   },
 });

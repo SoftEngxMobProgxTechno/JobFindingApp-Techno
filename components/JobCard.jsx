@@ -126,22 +126,64 @@ export default function JobCard({
   // Extract avatar URL from employer profiles if joined or nested
   const avatarUrl = job?.profiles?.avatar_url || job?.avatar_url;
 
+  // Compute company initials fallback
+  const companyName = job?.company_name || job?.company || "Company";
+  const initials = companyName
+    .split(" ")
+    .filter(Boolean)
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase() || "CO";
+
   if (featured) {
     return (
-      <View style={styles.jobCardFeatured}>
-        <View style={styles.jobCardFeaturedTop}>
-          <View style={styles.jobCardFeaturedIcon}>
+      <View style={[styles.jobCardFeatured, { overflow: "hidden", position: "relative" }]}>
+        {/* Ambient Glow Circles for Featured Card */}
+        <View
+          style={{
+            position: "absolute",
+            top: -30,
+            left: -36,
+            width: 110,
+            height: 110,
+            borderRadius: 65,
+            backgroundColor: "#5A56F6", // Lighter glowing indigo-violet
+            opacity: 0.35,
+            pointerEvents: "none",
+          }}
+        />
+        <View
+          style={{
+            position: "absolute",
+            bottom: -60,
+            right: -50,
+            width: 140,
+            height: 140,
+            borderRadius: 80,
+            backgroundColor: "#5A56F6", // Soft luminous blue accent
+            opacity: 0.35,
+            pointerEvents: "none",
+          }}
+        />
+
+        {/* Top Section */}
+        <View style={[styles.jobCardFeaturedTop, { zIndex: 1 }]}>
+          <View
+            style={[
+              styles.jobCardFeaturedIcon,
+              { backgroundColor: avatarUrl ? "transparent" : "#FFD166" },
+            ]}
+          >
             {avatarUrl ? (
               <Image
                 source={{ uri: avatarUrl }}
                 style={{ width: "100%", height: "100%", borderRadius: 12 }}
               />
             ) : (
-              <MaterialCommunityIcons
-                name={job.icon || "briefcase-outline"}
-                size={25}
-                color="#2623D3"
-              />
+              <Text style={{ color: "#111C4B", fontSize: 16, fontWeight: "800" }}>
+                {initials}
+              </Text>
             )}
           </View>
 
@@ -196,13 +238,14 @@ export default function JobCard({
             height: 1.5,
             width: "100%",
             borderRadius: 5,
+            zIndex: 1,
           }}
         />
 
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={onPress}
-          style={{ flex: 1, gap: 16 }}
+          style={{ flex: 1, gap: 16, zIndex: 1 }}
         >
           <View style={styles.jobCardFeaturedMid}>
             <View style={styles.jobCardLocation}>
@@ -272,18 +315,62 @@ export default function JobCard({
   }
 
   return (
-    <View style={styles.jobCardCard}>
+    <View style={[styles.jobCardCard, { overflow: "hidden", position: "relative" }]}>
+      {/* Frosted Mesh Gradient / Noise Glow Circles */}
+      <View
+        style={{
+          position: "absolute",
+          top: -30,
+          left: -34,
+          width: 100,
+          height: 100,
+          borderRadius: 55,
+          backgroundColor: job.color || "#EEF2FF",
+          opacity: 0.65,
+          pointerEvents: "none",
+        }}
+      />
+      <View
+        style={{
+          position: "absolute",
+          top: -10,
+          left: -4,
+          width: 60,
+          height: 60,
+          borderRadius: 30,
+          backgroundColor: "#C7D2FE",
+          opacity: 0.35,
+          pointerEvents: "none",
+        }}
+      />
+      <View
+        style={{
+          position: "absolute",
+          bottom: -48,
+          right: -40,
+          width: 120,
+          height: 120,
+          borderRadius: 70,
+          backgroundColor: "#F4F6FF",
+          opacity: 0.9,
+          pointerEvents: "none",
+        }}
+      />
+
       <TouchableOpacity
         activeOpacity={0.8}
         onPress={onPress}
-        style={{ flex: 1 }}
+        style={{ flex: 1, zIndex: 1 }}
       >
         {/* Top Section */}
         <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}>
           <View
             style={[
               styles.jobCardIconBox,
-              { backgroundColor: job.color || "#EEF2FF", overflow: "hidden" },
+              {
+                backgroundColor: avatarUrl ? "transparent" : "#FFD166",
+                overflow: "hidden",
+              },
             ]}
           >
             {avatarUrl ? (
@@ -292,15 +379,13 @@ export default function JobCard({
                 style={{ width: "100%", height: "100%" }}
               />
             ) : (
-              <MaterialCommunityIcons
-                name={job.icon || "briefcase-outline"}
-                size={25}
-                color="#2623D3"
-              />
+              <Text style={{ color: "#111C4B", fontSize: 14, fontWeight: "800" }}>
+                {initials}
+              </Text>
             )}
           </View>
 
-          <View style={{ flex: 1, gap: 5, alignSelf:'center'}}>
+          <View style={{ flex: 1, gap: 5, alignSelf: "center" }}>
             <Text
               style={styles.jobCardTitle}
               numberOfLines={2}
@@ -308,7 +393,7 @@ export default function JobCard({
               {job.title}
             </Text>
 
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 3}}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
               <ReputationBadge score={job.reputation_score} />
               <Text
                 style={styles.jobCardCompany}
