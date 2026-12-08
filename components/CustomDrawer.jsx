@@ -16,14 +16,6 @@ import { useAuth } from "../context/AuthContext";
 import { supabase } from "../lib/supabase";
 import styles from "./drawerStyles";
 
-// TODO: Enable these menu items when their screens are implemented.
-// const menuItems = [
-//   { label: "Help & Support", icon: "help-circle" },
-//   { label: "About Us", icon: "info" },
-//   { label: "Privacy Policy", icon: "shield" },
-//   { label: "Terms of Service", icon: "file-text" },
-// ];
-
 export default function CustomDrawer(props) {
   const router = useRouter();
   const { currentUser, logout } = useAuth();
@@ -57,7 +49,6 @@ export default function CustomDrawer(props) {
       (item) => item.type === "drawer"
     ) || false;
 
-  // Refresh verification status when drawer opens.
   useEffect(() => {
     if (!isEmployer || !currentUser?.id) {
       setVerificationStatus(null);
@@ -184,14 +175,24 @@ export default function CustomDrawer(props) {
 
         {/* Account Information */}
         <View style={styles.accountRow}>
-          <View style={[styles.avatar, { overflow: "hidden" }]}>
+          <View
+            style={[
+              styles.avatar,
+              {
+                overflow: "hidden",
+                backgroundColor: currentUser?.avatar_url ? "transparent" : "#FFD166",
+                justifyContent: "center",
+                alignItems: "center",
+              },
+            ]}
+          >
             {currentUser?.avatar_url ? (
               <Image
                 source={{ uri: currentUser.avatar_url }}
                 style={{ width: "100%", height: "100%" }}
               />
             ) : (
-              <Text style={styles.avatarText}>
+              <Text style={{ color: "#111C4B", fontSize: 15, fontWeight: "800" }}>
                 {initials}
               </Text>
             )}
@@ -203,7 +204,6 @@ export default function CustomDrawer(props) {
               { flex: 1, minWidth: 0 },
             ]}
           >
-            {/* Flexible name and verification badge */}
             <View style={localStyles.nameContainer}>
               <Text style={localStyles.accountName}>
                 {name}

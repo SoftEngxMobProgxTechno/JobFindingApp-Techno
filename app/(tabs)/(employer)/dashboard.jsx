@@ -1,4 +1,3 @@
-
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
@@ -7,20 +6,18 @@ import {
   Alert,
   RefreshControl,
   ScrollView,
-  StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
+import { TopNav } from "../../../components/Navigations";
+import styles from "../../../components/stylesEmployer";
 import {
   getMyReputation,
   getReputationTier,
 } from "../../../lib/employer/reputation";
-
-import { SafeAreaView } from "react-native-safe-area-context";
-
-import { TopNav } from "../../../components/Navigations";
 import { supabase } from "../../../lib/supabase";
 
 const ACTIVITY_FILTERS = [
@@ -438,7 +435,6 @@ export default function Dashboard() {
           </View>
         ) : (
           <>
-
             {/* Employer Reputation */}
             <View style={styles.reputationCard}>
               <View style={styles.reputationHeader}>
@@ -534,13 +530,11 @@ export default function Dashboard() {
                       return (
                         <View
                           key={status.value}
-                          style={[
-                            styles.statusSegment,
-                            {
-                              flex: count,
-                              backgroundColor: status.color,
-                            },
-                          ]}
+                          style={{
+                            flex: count,
+                            height: "100%",
+                            backgroundColor: status.color,
+                          }}
                         />
                       );
                     })}
@@ -835,18 +829,18 @@ export default function Dashboard() {
 
             <View style={styles.recentContainer}>
               {recentApplicants.length === 0 ? (
-                <View style={styles.emptyState}>
+                <View style={styles.recentEmptyState}>
                   <Ionicons
                     name="document-text-outline"
                     size={42}
                     color="#CBD5E1"
                   />
 
-                  <Text style={styles.emptyTitle}>
+                  <Text style={styles.recentEmptyTitle}>
                     No applications yet
                   </Text>
 
-                  <Text style={styles.emptySubtitle}>
+                  <Text style={styles.recentEmptySubtitle}>
                     Applications submitted to your jobs will appear here.
                   </Text>
                 </View>
@@ -1011,472 +1005,3 @@ function EmptyMessage({ message }) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#F6F8FF",
-  },
-  content: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 40,
-  },
-  header: {
-    marginBottom: 24,
-  },
-  greeting: {
-    fontSize: 23,
-    fontWeight: "800",
-    color: "#111C4B",
-  },
-  companyName: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#2623D3",
-    marginTop: 5,
-  },
-  subtitle: {
-    fontSize: 13,
-    color: "#64748B",
-    marginTop: 6,
-    lineHeight: 20,
-  },
-  loadingContainer: {
-    paddingVertical: 80,
-    alignItems: "center",
-  },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 13,
-    color: "#64748B",
-  },
-  statsGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    gap: 12,
-  },
-  statCard: {
-    width: "48%",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    padding: 15,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-  },
-  statIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 12,
-  },
-  statValue: {
-    fontSize: 27,
-    fontWeight: "800",
-    color: "#111C4B",
-  },
-  statLabel: {
-    fontSize: 12,
-    color: "#64748B",
-    marginTop: 4,
-    fontWeight: "600",
-  },
-  statDetail: {
-    fontSize: 10,
-    color: "#94A3B8",
-    marginTop: 5,
-  },
-  sectionHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginTop: 26,
-    marginBottom: 12,
-  },
-  sectionTitle: {
-    fontSize: 17,
-    fontWeight: "700",
-    color: "#111C4B",
-  },
-  viewAll: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#2623D3",
-  },
-  card: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  statusBar: {
-    height: 12,
-    flexDirection: "row",
-    overflow: "hidden",
-    borderRadius: 10,
-    backgroundColor: "#E2E8F0",
-  },
-  statusSegment: {
-    height: "100%",
-  },
-  statusLegend: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    gap: 12,
-    marginTop: 17,
-  },
-  legendItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  legendDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  legendLabel: {
-    fontSize: 11,
-    color: "#64748B",
-  },
-  legendValue: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#111C4B",
-  },
-  mutedNote: {
-    fontSize: 10,
-    color: "#94A3B8",
-    marginTop: 12,
-  },
-  activityHeader: {
-    gap: 12,
-  },
-  cardSubtitle: {
-    fontSize: 12,
-    color: "#64748B",
-  },
-  filterRow: {
-    flexDirection: "row",
-    alignSelf: "flex-start",
-    backgroundColor: "#F1F5F9",
-    padding: 3,
-    borderRadius: 9,
-  },
-  filterButton: {
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 7,
-  },
-  filterButtonActive: {
-    backgroundColor: "#2623D3",
-  },
-  filterText: {
-    fontSize: 10,
-    fontWeight: "600",
-    color: "#64748B",
-  },
-  filterTextActive: {
-    color: "#FFFFFF",
-  },
-  chart: {
-    height: 150,
-    flexDirection: "row",
-    alignItems: "stretch",
-    justifyContent: "space-between",
-    gap: 5,
-    marginTop: 18,
-  },
-  chartColumn: {
-    flex: 1,
-    minWidth: 0,
-    alignItems: "center",
-  },
-  chartValue: {
-    height: 17,
-    width: "100%",
-    fontSize: 10,
-    color: "#64748B",
-    fontWeight: "600",
-    textAlign: "center",
-  },
-  chartBarArea: {
-    flex: 1,
-    width: "100%",
-    justifyContent: "flex-end",
-    alignItems: "center",
-    borderBottomWidth: 1,
-    borderBottomColor: "#E2E8F0",
-  },
-  chartBar: {
-    width: "65%",
-    minHeight: 0,
-    backgroundColor: "#6366F1",
-    borderTopLeftRadius: 5,
-    borderTopRightRadius: 5,
-  },
-  chartLabel: {
-    width: "100%",
-    fontSize: 9,
-    color: "#94A3B8",
-    marginTop: 7,
-    textAlign: "center",
-  },
-  chartFootnote: {
-    fontSize: 10,
-    color: "#94A3B8",
-    marginTop: 10,
-  },
-  performanceItem: {
-    paddingVertical: 14,
-  },
-  performanceDivider: {
-    borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
-  },
-  performanceTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-  },
-  performanceTitleWrap: {
-    flex: 1,
-  },
-  performanceTitle: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: "#111C4B",
-  },
-  performanceMeta: {
-    fontSize: 10,
-    color: "#94A3B8",
-    marginTop: 4,
-    textTransform: "capitalize",
-  },
-  applicantCount: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: "#334155",
-  },
-  performanceBarBackground: {
-    height: 7,
-    borderRadius: 5,
-    backgroundColor: "#EEF2FF",
-    overflow: "hidden",
-    marginTop: 10,
-  },
-  performanceBar: {
-    height: "100%",
-    borderRadius: 5,
-    backgroundColor: "#6366F1",
-  },
-  performanceDetails: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
-    marginTop: 7,
-  },
-  performanceDetailText: {
-    fontSize: 10,
-    color: "#94A3B8",
-  },
-  seeAllButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 7,
-    paddingTop: 13,
-    borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
-  },
-  seeAllText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#2623D3",
-  },
-  overviewRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: 15,
-  },
-  overviewLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  overviewLabel: {
-    fontSize: 13,
-    fontWeight: "500",
-    color: "#334155",
-  },
-  overviewValue: {
-    fontSize: 16,
-    fontWeight: "800",
-    color: "#111C4B",
-  },
-  divider: {
-    height: 1,
-    backgroundColor: "#F1F5F9",
-  },
-  recentContainer: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-    paddingHorizontal: 14,
-  },
-  applicantRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 14,
-  },
-  applicantDivider: {
-    borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
-  },
-  avatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: "#EEF2FF",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarText: {
-    fontSize: 14,
-    fontWeight: "800",
-    color: "#2623D3",
-  },
-  applicantInfo: {
-    flex: 1,
-    marginLeft: 11,
-    marginRight: 6,
-  },
-  applicantName: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: "#111C4B",
-  },
-  jobTitle: {
-    fontSize: 12,
-    color: "#64748B",
-    marginTop: 3,
-  },
-  dateText: {
-    fontSize: 10,
-    color: "#94A3B8",
-    marginTop: 4,
-  },
-  statusBadge: {
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    maxWidth: 125,
-  },
-  statusText: {
-    fontSize: 10,
-    fontWeight: "700",
-  },
-  emptyState: {
-    alignItems: "center",
-    paddingVertical: 35,
-    paddingHorizontal: 15,
-  },
-  emptyTitle: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#334155",
-    marginTop: 10,
-  },
-  emptySubtitle: {
-    fontSize: 12,
-    color: "#94A3B8",
-    textAlign: "center",
-    marginTop: 5,
-    lineHeight: 18,
-  },
-  inlineEmptyState: {
-    paddingVertical: 22,
-    alignItems: "center",
-  },
-  inlineEmptyText: {
-    fontSize: 12,
-    color: "#94A3B8",
-    textAlign: "center",
-    lineHeight: 18,
-  },
-  chartScrollContent: {
-    flexDirection: "row",
-    gap: 5,
-    height: 150,
-    paddingRight: 10,
-  },
-  chartColumn30: {
-    width: 32,
-    flexShrink: 0,
-    alignItems: "center",
-  },
-  reputationCard: {
-  backgroundColor: "#FFFFFF",
-  borderRadius: 16,
-  padding: 18,
-  marginBottom: 22,
-  borderWidth: 1,
-  borderColor: "#E5E7EB",
-  },
-
-  reputationHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-
-  reputationTitle: {
-    fontSize: 16,
-    fontWeight: "800",
-    color: "#111C4B",
-  },
-
-  reputationSubtitle: {
-    fontSize: 11,
-    color: "#64748B",
-    marginTop: 4,
-  },
-
-  reputationScoreRow: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    marginTop: 16,
-  },
-
-  reputationScore: {
-    fontSize: 38,
-    fontWeight: "800",
-    color: "#2623D3",
-  },
-
-  reputationOutOf: {
-    fontSize: 15,
-    color: "#94A3B8",
-    marginLeft: 4,
-  },
-
-  reputationTier: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: "#15803D",
-    marginTop: 2,
-  },
-});

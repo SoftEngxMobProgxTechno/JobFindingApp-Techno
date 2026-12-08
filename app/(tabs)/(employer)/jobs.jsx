@@ -14,7 +14,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { TopNav } from "../../../components/Navigations";
-import styles from "../../../components/stylesIn";
+import styles from "../../../components/stylesEmployer";
 import { supabase } from "../../../lib/supabase";
 
 const SUGGESTED_SKILLS = [
@@ -178,7 +178,6 @@ export default function EmployerJobsScreen() {
     setUsePayPerPost(false);
   };
 
-  
   const formatSalaryRange = (inputStr, interval) => {
     if (!inputStr) return "Negotiable";
 
@@ -645,12 +644,7 @@ export default function EmployerJobsScreen() {
       </View>
 
       {/* Search Bar */}
-      <View
-        style={{
-          paddingHorizontal: 20,
-          marginBottom: 12,
-        }}
-      >
+      <View style={styles.jobsSearchWrapper}>
         <View style={styles.homeSearchBox}>
           <Ionicons
             name="search-outline"
@@ -686,137 +680,95 @@ export default function EmployerJobsScreen() {
         refreshing={loadingJobs}
         onRefresh={loadJobs}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={{
-          paddingHorizontal: 20,
-          paddingBottom: 30,
-        }}
+        contentContainerStyle={styles.jobsListContent}
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
-          <View
-            style={{
-              alignItems: "center",
-              justifyContent: "center",
-              paddingVertical: 60,
-            }}
-          >
+          <View style={styles.jobsEmptyState}>
             <Ionicons
               name="briefcase-outline"
               size={48}
               color="#CBD5E1"
             />
 
-            <Text
-              style={{
-                fontSize: 14,
-                color: "#7381A2",
-                marginTop: 8,
-                fontWeight: "600",
-              }}
-            >
+            <Text style={styles.jobsEmptyText}>
               No job postings found
             </Text>
           </View>
         }
-        renderItem={({ item }) => (
-          <TouchableOpacity
-            style={styles.jobCardCard}
-            activeOpacity={0.9}
-            onPress={() =>
-              router.push(`/employerModal/jobList/${item.id}`)
-            }
-          >
-            <View style={styles.jobCardIconBox}>
-              <Text
-                style={{
-                  fontSize: 18,
-                  fontWeight: "800",
-                  color: "#2623D3",
-                }}
-              >
-                {item.companyName[0]}
-              </Text>
-            </View>
+        renderItem={({ item }) => {
+          const isOpen = item.status === "open";
 
-            <View style={styles.jobCardInfo}>
-              <View
-                style={{
-                  flexDirection: "row",
-                  justifyContent: "space-between",
-                  alignItems: "flex-start",
-                }}
-              >
-                <Text
-                  style={styles.jobCardTitle}
-                  numberOfLines={1}
-                >
-                  {item.title}
+          return (
+            <TouchableOpacity
+              style={styles.jobCardCard}
+              activeOpacity={0.9}
+              onPress={() =>
+                router.push(`/employerModal/jobList/${item.id}`)
+              }
+            >
+              <View style={styles.jobCardIconBox}>
+                <Text style={styles.jobCardInitialText}>
+                  {item.companyName[0]}
+                </Text>
+              </View>
+
+              <View style={styles.jobCardInfo}>
+                <View style={styles.jobCardTitleRow}>
+                  <Text
+                    style={styles.jobCardTitle}
+                    numberOfLines={1}
+                  >
+                    {item.title}
+                  </Text>
+
+                  <View
+                    style={[
+                      styles.jobStatusPill,
+                      isOpen
+                        ? styles.jobStatusPillOpen
+                        : styles.jobStatusPillClosed,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.jobStatusPillText,
+                        isOpen
+                          ? styles.jobStatusPillTextOpen
+                          : styles.jobStatusPillTextClosed,
+                      ]}
+                    >
+                      {item.status.toUpperCase()}
+                    </Text>
+                  </View>
+                </View>
+
+                <Text style={styles.jobCardCompany}>
+                  {item.companyName}
                 </Text>
 
-                <View
-                  style={{
-                    paddingHorizontal: 8,
-                    paddingVertical: 3,
-                    borderRadius: 6,
-                    backgroundColor:
-                      item.status === "open"
-                        ? "#DCFCE7"
-                        : "#FEE2E2",
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontSize: 9,
-                      fontWeight: "700",
-                      color:
-                        item.status === "open"
-                          ? "#166534"
-                          : "#991B1B",
-                    }}
-                  >
-                    {item.status.toUpperCase()}
+                <View style={styles.jobCardMeta}>
+                  <Text style={styles.jobCardTag}>
+                    {item.position}
+                  </Text>
+                  <Text style={styles.jobCardSalary}>
+                    {item.salary}
+                  </Text>
+                </View>
+
+                <View style={styles.jobCardApplicantsRow}>
+                  <Ionicons
+                    name="people-outline"
+                    size={13}
+                    color="#2623D3"
+                  />
+                  <Text style={styles.jobCardApplicantsText}>
+                    {item.applicantsCount} Applicants
                   </Text>
                 </View>
               </View>
-
-              <Text style={styles.jobCardCompany}>
-                {item.companyName}
-              </Text>
-
-              <View style={styles.jobCardMeta}>
-                <Text style={styles.jobCardTag}>
-                  {item.position}
-                </Text>
-                <Text style={styles.jobCardSalary}>
-                  {item.salary}
-                </Text>
-              </View>
-
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 5,
-                  marginTop: 8,
-                }}
-              >
-                <Ionicons
-                  name="people-outline"
-                  size={13}
-                  color="#2623D3"
-                />
-                <Text
-                  style={{
-                    fontSize: 11,
-                    fontWeight: "600",
-                    color: "#2623D3",
-                  }}
-                >
-                  {item.applicantsCount} Applicants
-                </Text>
-              </View>
-            </View>
-          </TouchableOpacity>
-        )}
+            </TouchableOpacity>
+          );
+        }}
       />
 
       {/* Create Job Modal */}
@@ -831,22 +783,10 @@ export default function EmployerJobsScreen() {
         >
           <View style={styles.employerModalTopBar}>
             <View>
-              <Text
-                style={{
-                  fontSize: 20,
-                  fontWeight: "800",
-                  color: "#111C4B",
-                }}
-              >
+              <Text style={styles.employerModalHeading}>
                 Create Job Vacancy
               </Text>
-              <Text
-                style={{
-                  fontSize: 12,
-                  color: "#7381A2",
-                  marginTop: 2,
-                }}
-              >
+              <Text style={styles.employerModalSubheading}>
                 Fill in details to publish your listing
               </Text>
             </View>
@@ -865,83 +805,36 @@ export default function EmployerJobsScreen() {
 
           {/* Scrollable Form Content */}
           <ScrollView
-            contentContainerStyle={{
-              padding: 20,
-              paddingBottom: 40,
-            }}
+            contentContainerStyle={styles.employerFormScrollContent}
             showsVerticalScrollIndicator={false}
           >
             {/* Posting Allowance Information */}
-            <View
-              style={{
-                backgroundColor: "#F5F7FA",
-                borderRadius: 12,
-                padding: 14,
-                marginBottom: 18,
-                borderWidth: 1,
-                borderColor: "#E2E8F0",
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: 15,
-                  fontWeight: "700",
-                  marginBottom: 6,
-                  color: "#111C4B",
-                }}
-              >
+            <View style={styles.allowanceBox}>
+              <Text style={styles.allowanceTitle}>
                 Posting Allowance
               </Text>
 
               {postingInfo.freeTrialAvailable ? (
-                <Text
-                  style={{
-                    color: "#15803D",
-                    fontSize: 13,
-                  }}
-                >
+                <Text style={styles.allowanceTrialText}>
                   Your first job post is FREE! Your one-time free trial will be used.
                 </Text>
               ) : postingInfo.remaining > 0 ? (
                 <>
-                  <Text
-                    style={{
-                      fontSize: 13,
-                      color: "#334155",
-                    }}
-                  >
+                  <Text style={styles.allowancePlanText}>
                     {postingInfo.plan} Plan
                   </Text>
 
-                  <Text
-                    style={{
-                      fontSize: 13,
-                      color: "#15803D",
-                      marginTop: 4,
-                    }}
-                  >
+                  <Text style={styles.allowanceRemainingText}>
                     {postingInfo.remaining} of {postingInfo.monthlyLimit} monthly posts remaining.
                   </Text>
 
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      color: "#64748B",
-                      marginTop: 4,
-                    }}
-                  >
+                  <Text style={styles.allowanceHintText}>
                     This job will use one of your included monthly posts.
                   </Text>
                 </>
               ) : (
                 <>
-                  <Text
-                    style={{
-                      fontSize: 13,
-                      color: "#334155",
-                      marginBottom: 10,
-                    }}
-                  >
+                  <Text style={styles.allowanceExhaustedText}>
                     {postingInfo.plan
                       ? `Your ${postingInfo.plan} monthly posting allowance has been used.`
                       : "Your free trial has already been used and you do not have an active subscription."}
@@ -951,10 +844,7 @@ export default function EmployerJobsScreen() {
                     onPress={() =>
                       setUsePayPerPost(!usePayPerPost)
                     }
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                    }}
+                    style={styles.checkboxRow}
                   >
                     <Ionicons
                       name={
@@ -970,25 +860,12 @@ export default function EmployerJobsScreen() {
                       }
                     />
 
-                    <Text
-                      style={{
-                        fontSize: 13,
-                        marginLeft: 8,
-                        flex: 1,
-                        color: "#334155",
-                      }}
-                    >
+                    <Text style={styles.checkboxLabel}>
                       Use additional job post — ₱99
                     </Text>
                   </TouchableOpacity>
 
-                  <Text
-                    style={{
-                      fontSize: 11,
-                      color: "#64748B",
-                      marginTop: 6,
-                    }}
-                  >
+                  <Text style={styles.simulatedNote}>
                     This is a simulated transaction for the MVP demonstration.
                   </Text>
                 </>
@@ -996,22 +873,10 @@ export default function EmployerJobsScreen() {
             </View>
 
             {/* Featured Job Option */}
-            <View
-              style={{
-                backgroundColor: "#FFFBEB",
-                borderRadius: 12,
-                padding: 14,
-                marginBottom: 18,
-                borderWidth: 1,
-                borderColor: "#FDE68A",
-              }}
-            >
+            <View style={styles.featuredBox}>
               <TouchableOpacity
                 onPress={() => setUseFeatured(!useFeatured)}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                }}
+                style={styles.checkboxRow}
               >
                 <Ionicons
                   name={
@@ -1023,53 +888,23 @@ export default function EmployerJobsScreen() {
                   color={useFeatured ? "#D97706" : "#64748B"}
                 />
 
-                <View style={{ flex: 1, marginLeft: 9 }}>
-                  <Text
-                    style={{
-                      fontSize: 14,
-                      fontWeight: "700",
-                      color: "#92400E",
-                    }}
-                  >
+                <View style={styles.featuredContent}>
+                  <Text style={styles.featuredTitle}>
                     Feature this job — ₱49
                   </Text>
 
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      color: "#78350F",
-                      marginTop: 3,
-                    }}
-                  >
+                  <Text style={styles.featuredSubtitle}>
                     Give your job priority placement in the Job Seeker feed.
                   </Text>
                 </View>
               </TouchableOpacity>
 
-              <View
-                style={{
-                  marginTop: 10,
-                  paddingTop: 9,
-                  borderTopWidth: 1,
-                  borderTopColor: "#FDE68A",
-                }}
-              >
-                <Text
-                  style={{
-                    fontSize: 12,
-                    color: "#92400E",
-                  }}
-                >
+              <View style={styles.featuredFooterBox}>
+                <Text style={styles.featuredDescription}>
                   Featured jobs display a Featured badge and receive priority placement for 30 days.
                 </Text>
 
-                <Text
-                  style={{
-                    fontSize: 11,
-                    color: "#A16207",
-                    marginTop: 5,
-                  }}
-                >
+                <Text style={styles.featuredSimulatedNote}>
                   This is a simulated transaction for the MVP demonstration.
                 </Text>
               </View>
@@ -1143,7 +978,7 @@ export default function EmployerJobsScreen() {
               <TextInput
                 style={[
                   styles.employerInput,
-                  { flex: 1, marginTop: 0 },
+                  styles.employerSalaryInput,
                 ]}
                 placeholder="Min (e.g. 40k)"
                 placeholderTextColor="#94A3B8"
@@ -1152,19 +987,14 @@ export default function EmployerJobsScreen() {
                 onChangeText={setSalaryMin}
               />
 
-              <Text
-                style={{
-                  color: "#7381A2",
-                  fontWeight: "700",
-                }}
-              >
+              <Text style={styles.salarySeparator}>
                 to
               </Text>
 
               <TextInput
                 style={[
                   styles.employerInput,
-                  { flex: 1, marginTop: 0 },
+                  styles.employerSalaryInput,
                 ]}
                 placeholder="Max (e.g. 60k)"
                 placeholderTextColor="#94A3B8"
@@ -1193,10 +1023,7 @@ export default function EmployerJobsScreen() {
             <TextInput
               style={[
                 styles.employerInput,
-                {
-                  height: 100,
-                  textAlignVertical: "top",
-                },
+                styles.employerDescriptionInput,
               ]}
               multiline
               placeholder="Describe core responsibilities and team context..."
@@ -1211,12 +1038,7 @@ export default function EmployerJobsScreen() {
 
             <View style={styles.employerSkillInputContainer}>
               <TextInput
-                style={{
-                  flex: 1,
-                  fontSize: 13,
-                  color: "#111C4B",
-                  paddingVertical: 4,
-                }}
+                style={styles.employerTagTextInput}
                 placeholder="Type requirement & press enter..."
                 placeholderTextColor="#94A3B8"
                 value={reqInput}
@@ -1274,10 +1096,7 @@ export default function EmployerJobsScreen() {
                     key={req}
                     style={[
                       styles.employerSkillPill,
-                      {
-                        backgroundColor: "#F1F5F9",
-                        borderColor: "#CBD5E1",
-                      },
+                      styles.employerRequirementPill,
                     ]}
                   >
                     <Ionicons
@@ -1289,7 +1108,7 @@ export default function EmployerJobsScreen() {
                     <Text
                       style={[
                         styles.employerSkillPillText,
-                        { color: "#0F172A" },
+                        styles.employerRequirementPillText,
                       ]}
                     >
                       {req}
@@ -1314,7 +1133,7 @@ export default function EmployerJobsScreen() {
             <Text
               style={[
                 styles.employerLabel,
-                { marginTop: 16 },
+                styles.employerLabelSpaced,
               ]}
             >
               Key Skill Requirements
@@ -1322,12 +1141,7 @@ export default function EmployerJobsScreen() {
 
             <View style={styles.employerSkillInputContainer}>
               <TextInput
-                style={{
-                  flex: 1,
-                  fontSize: 13,
-                  color: "#111C4B",
-                  paddingVertical: 4,
-                }}
+                style={styles.employerTagTextInput}
                 placeholder="Type skill & press enter..."
                 placeholderTextColor="#94A3B8"
                 value={skillInput}

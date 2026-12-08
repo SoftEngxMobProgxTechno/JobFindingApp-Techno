@@ -27,6 +27,33 @@ import { useApplications } from "../../../context/ApplicationsContext";
 import { useAuth } from "../../../context/AuthContext";
 import { supabase } from "../../../lib/supabase";
 
+const APPLICATION_STATUS_CONFIG = {
+  "Application Submitted": {
+    bg: "#FFF3CF",
+    fg: "#7A4E00",
+  },
+  "Under Review": {
+    bg: "#DBEAFE",
+    fg: "#1D4ED8",
+  },
+  "Interview Stage": {
+    bg: "#EDE9FE",
+    fg: "#6D28D9",
+  },
+  "Awaiting Final Decision": {
+    bg: "#FEF3C7",
+    fg: "#92400E",
+  },
+  Hired: {
+    bg: "#DCFCE7",
+    fg: "#166534",
+  },
+  "Not Selected": {
+    bg: "#FDE8E8",
+    fg: "#B42318",
+  },
+};
+
 function parseSalary(salaryStr) {
   if (!salaryStr) return { amount: "Negotiable", interval: "" };
 
@@ -74,6 +101,7 @@ export default function JobDetails() {
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [employerReputation, setEmployerReputation] = useState(null);
+  const [applicationStatus, setApplicationStatus] = useState("Application Submitted");
 
   const savedJobs = currentUser?.savedJobs || [];
   const isSaved = savedJobs.some(
@@ -84,7 +112,7 @@ export default function JobDetails() {
     useCallback(() => {
       let active = true;
 
-      const fetchJob = async () => {
+      const fetchJobAndApplication = async () => {
         setLoading(true);
         setErrorMessage("");
         setEmployerReputation(null);
@@ -92,7 +120,7 @@ export default function JobDetails() {
         setCompanyAvatar(null);
 
         try {
-          // 1. Fetch job details along with employer profile name and avatar_url
+          // 1. Fetch Job Details
           const { data: jobData, error: jobError } = await supabase
             .from("jobLists")
             .select(`
@@ -118,7 +146,24 @@ export default function JobDetails() {
 
           setJob(jobData);
 
-          // 2. Resolve company name and avatar
+          // 2. Fetch User Application Status if applied
+          const {
+            data: { user },
+          } = await supabase.auth.getUser();
+
+          if (user?.id) {
+            const { data: appData } = await supabase
+              .from("applications")
+              .select("status")
+              .eq("applicant_id", user.id)
+              .eq("job_id", id)
+              .maybeSingle();
+
+            if (appData?.status) {
+              setApplicationStatus(appData.status);
+            }
+          }
+
           let resolvedCompany = jobData.profiles?.name || "Employer";
           let resolvedAvatar = jobData.profiles?.avatar_url || null;
 
@@ -151,7 +196,6 @@ export default function JobDetails() {
           setCompanyName(resolvedCompany);
           setCompanyAvatar(resolvedAvatar);
 
-          // 3. Fetch employer reputation
           if (jobData.employer_id) {
             const {
               data: reputationData,
@@ -202,7 +246,7 @@ export default function JobDetails() {
       };
 
       if (id) {
-        fetchJob();
+        fetchJobAndApplication();
       } else {
         setJob(null);
         setLoading(false);
@@ -255,11 +299,23 @@ export default function JobDetails() {
       ? Math.round((matchedSkills.length / skills.length) * 100)
       : 0;
 
-  const companyInitial = companyName.charAt(0).toUpperCase();
+  const companyInitial = companyName
+    .split(" ")
+    .filter(Boolean)
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase() || "CO";
 
   const { amount: salaryAmount, interval: salaryInterval } = parseSalary(
     job?.salary
   );
+
+  const statusStyle =
+    APPLICATION_STATUS_CONFIG[applicationStatus] || {
+      bg: "#E2E8F0",
+      fg: "#475569",
+    };
 
   return (
     <SafeAreaView
@@ -323,14 +379,22 @@ export default function JobDetails() {
         ) : (
           <>
             <View style={styles.jobDetailsCard}>
-              <View style={[styles.jobDetailsPfp, { overflow: "hidden" }]}>
+              <View
+                style={[
+                  styles.jobDetailsPfp,
+                  {
+                    overflow: "hidden",
+                    backgroundColor: companyAvatar ? "transparent" : "#FFD166",
+                  },
+                ]}
+              >
                 {companyAvatar ? (
                   <Image
                     source={{ uri: companyAvatar }}
                     style={{ width: "100%", height: "100%" }}
                   />
                 ) : (
-                  <Text style={styles.jobDetailsInitialText}>
+                  <Text style={[styles.jobDetailsInitialText, { color: "#111C4B" }]}>
                     {companyInitial}
                   </Text>
                 )}
@@ -458,7 +522,7 @@ export default function JobDetails() {
                       />
                     </View>
 
-                    <View>
+                    <View style={styles.textCont}>
                       <Text style={styles.detailsStatLabel}>
                         Salary
                       </Text>
@@ -491,7 +555,7 @@ export default function JobDetails() {
                       />
                     </View>
 
-                    <View>
+                    <View style={styles.textCont}>
                       <Text style={styles.detailsStatLabel}>
                         Employment Type
                       </Text>
@@ -825,14 +889,19 @@ export default function JobDetails() {
           <TouchableOpacity
             style={[
               styles.detailsApply,
-              applied && { backgroundColor: "#A1AAC0" },
+              applied && { backgroundColor: statusStyle.bg },
             ]}
             activeOpacity={0.8}
             disabled={applied}
             onPress={handleApply}
           >
-            <Text style={styles.detailsApplyText}>
-              {applied ? "Applied" : "Apply Now"}
+            <Text
+              style={[
+                styles.detailsApplyText,
+                applied && { color: statusStyle.fg },
+              ]}
+            >
+              {applied ? applicationStatus : "Apply Now"}
             </Text>
           </TouchableOpacity>
         </View>
