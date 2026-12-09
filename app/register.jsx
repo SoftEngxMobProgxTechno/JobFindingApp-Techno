@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from "react";
 import {
   Alert,
@@ -179,6 +178,12 @@ export default function Register() {
                 }}
                 secureTextEntry
               />
+
+              {/* [NEW] password rules hint shown under the password field */}
+              <Text style={styles.subtitle}>
+                Use at least 8 characters, with an uppercase letter,
+                a lowercase letter, and a number.
+              </Text>
 
               <InputField
                 label="Confirm Password"

@@ -433,8 +433,11 @@ export default function Profile() {
       return;
     }
 
-    if (newPassword.length < 6) {
-      Alert.alert("Password too short", "Use at least 6 characters.");
+    // [CHANGED] was: newPassword.length < 6
+    const passwordError = validatePassword(newPassword);
+
+    if (passwordError) {
+      Alert.alert("Weak password", passwordError);
       return;
     }
 

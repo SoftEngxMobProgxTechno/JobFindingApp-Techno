@@ -1,4 +1,3 @@
-
 import {
   createContext,
   useContext,
@@ -395,16 +394,77 @@ export function AuthProvider({ children }) {
     }
   };
 
+  // [NEW] ================= ACCOUNT LOCKOUT HELPERS =================
+  // ---- Account lockout (server-side counter, see supabase/login-lockout.sql) ----
+  const MAX_FAILED_ATTEMPTS = 5;
+
+  const lockedMessage = (seconds) => {
+    const minutes = Math.max(1, Math.ceil((seconds || 0) / 60));
+
+    return `Too many failed login attempts. Your account is temporarily locked. Please try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`;
+  };
+
+  // Returns { locked, seconds_remaining, attempts_left }.
+  // If the lockout functions are unavailable, fail open so login still works.
+  const getLockStatus = async (email) => {
+    try {
+      const { data, error } = await supabase.rpc(
+        "get_login_lock_status",
+        { p_email: email }
+      );
+
+      if (error) throw error;
+
+      return data;
+    } catch (error) {
+      console.log("Lock status check failed:", error?.message);
+
+      return { locked: false, seconds_remaining: 0, attempts_left: MAX_FAILED_ATTEMPTS };
+    }
+  };
+
+  const recordFailedAttempt = async (email) => {
+    try {
+      const { data, error } = await supabase.rpc(
+        "record_failed_login",
+        { p_email: email }
+      );
+
+      if (error) throw error;
+
+      return data;
+    } catch (error) {
+      console.log("Record failed login error:", error?.message);
+
+      return null;
+    }
+  };
+
+  // [CHANGED] ================= LOGIN (now checks/records lockout) =================
   // Login account
   const login = async (email, password) => {
+    const normalizedEmail = email.trim().toLowerCase();
+
     try {
+      // [NEW] STEP 1: stop right away if the account is locked
+      //    (even a correct password is not checked while locked).
+      const lock = await getLockStatus(normalizedEmail);
+
+      if (lock?.locked) {
+        return {
+          success: false,
+          locked: true,
+          message: lockedMessage(lock.seconds_remaining),
+        };
+      }
+
       const { data, error } =
         await supabase.auth.signInWithPassword({
-          email: email.trim().toLowerCase(),
+          email: normalizedEmail,
           password,
         });
 
-              if (error) {
+      if (error) {
         console.log("Login error code:", error.code, "|", error.message);
 
         // Wrong email/password only (not unverified email, network errors, etc.)
@@ -412,11 +472,38 @@ export function AuthProvider({ children }) {
           error.code === "invalid_credentials" ||
           error.message?.toLowerCase().includes("invalid login credentials")
         ) {
-          reportFailedLogin(email); // fire-and-forget
+          reportFailedLogin(email); // fire-and-forget (intrusion alert)
+
+          // [NEW] STEP 2: count this wrong password (locks on the 5th)
+          const status = await recordFailedAttempt(normalizedEmail);
+
+          if (status?.locked) {
+            return {
+              success: false,
+              locked: true,
+              message: lockedMessage(status.seconds_remaining),
+            };
+          }
+
+          if (status) {
+            const left = status.attempts_left;
+
+            return {
+              success: false,
+              message: `Invalid login credentials. ${left} attempt${left === 1 ? "" : "s"} remaining before your account is locked.`,
+            };
+          }
         }
 
         throw error;
       }
+
+      // [NEW] STEP 3: correct password -> reset the failed-attempt counter
+      supabase.rpc("clear_failed_logins").then(({ error: clearError }) => {
+        if (clearError) {
+          console.log("Clear failed logins error:", clearError.message);
+        }
+      });
 
       const profile = await loadProfile(data.user.id);
 

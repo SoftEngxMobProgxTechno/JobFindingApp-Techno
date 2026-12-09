@@ -22,6 +22,8 @@ import { useAuth } from "../../../context/AuthContext";
 import { useAvatarUpload } from "../../../hooks/use-avatar-upload";
 import { supabase } from "../../../lib/supabase";
 
+import { validatePassword } from "../../../validations/authValidation";
+
 const SUBSCRIPTION_PLANS = [
   {
     name: "Basic",
@@ -373,8 +375,10 @@ export default function EmployerProfile() {
       return;
     }
 
-    if (newPassword.length < 6) {
-      Alert.alert("Password too short", "Use at least 6 characters.");
+    const passwordError = validatePassword(newPassword);
+
+    if (passwordError) {
+      Alert.alert("Weak password", passwordError);
       return;
     }
 
@@ -1018,7 +1022,7 @@ export default function EmployerProfile() {
             />
 
             <Field
-              label="New password"
+              label="New password (8+ chars, upper, lower, number)"
               value={newPassword}
               onChangeText={setNewPassword}
               secureTextEntry
