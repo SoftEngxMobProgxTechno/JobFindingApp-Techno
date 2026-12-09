@@ -1,11 +1,10 @@
-
 import { useState } from "react";
 import {
-    Alert,
-    KeyboardAvoidingView,
-    ScrollView,
-    Text,
-    View,
+  Alert,
+  KeyboardAvoidingView,
+  ScrollView,
+  Text,
+  View,
 } from "react-native";
 
 import { router } from "expo-router";
@@ -16,6 +15,8 @@ import InputField from "../components/InputField";
 import styles from "../components/styles";
 
 import { supabase } from "../lib/supabase";
+// [NEW] import the password rules
+import { validatePassword } from "../validations/authValidation";
 
 export default function ResetPassword() {
   const [password, setPassword] = useState("");
@@ -31,8 +32,11 @@ export default function ResetPassword() {
       return;
     }
 
-    if (password.length < 6) {
-      setError("Your password must contain at least 6 characters.");
+    // [CHANGED] was: password.length < 6
+    const passwordError = validatePassword(password);
+
+    if (passwordError) {
+      setError(passwordError);
       return;
     }
 
