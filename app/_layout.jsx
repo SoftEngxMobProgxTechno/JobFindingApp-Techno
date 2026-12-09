@@ -215,14 +215,7 @@ export default function RootLayout() {
             <Stack.Screen
               name="employerModal/jobList/[id]"
               options={{
-                headerShown: true,
-                headerTitle: "",
-                headerStyle: {
-                  backgroundColor: "#F4F6F8",
-                },
-                headerShadowVisible: true,
-                headerTransparent: false,
-                headerLeft: renderCustomBackBtn,
+                headerShown: false,
               }}
             />
             
