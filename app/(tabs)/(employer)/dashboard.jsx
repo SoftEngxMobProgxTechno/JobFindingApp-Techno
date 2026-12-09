@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Image,
   RefreshControl,
   ScrollView,
   Text,
@@ -19,6 +20,43 @@ import {
   getReputationTier,
 } from "../../../lib/employer/reputation";
 import { supabase } from "../../../lib/supabase";
+
+function getReputationDetails(score) {
+  if (
+    score === null ||
+    score === undefined ||
+    !Number.isFinite(Number(score))
+  ) {
+    return null;
+  }
+
+  const numericScore = Number(score);
+
+  if (numericScore >= 90) {
+    return { color: "#166534", bg: "#ccf2e0", label: "Highly Reliable" };
+  } else if (numericScore >= 75) {
+    return { color: "#1E40AF", bg: "#d6e6ff", label: "Reliable" };
+  } else if (numericScore >= 60) {
+    return { color: "#854D0E", bg: "#fef0c3", label: "Fair" };
+  } else if (numericScore >= 40) {
+    return { color: "#9A3412", bg: "#ffe1c6", label: "Needs Improvement" };
+  }
+
+  return { color: "#991B1B", bg: "#ffd3d3", label: "Poor Reliability" };
+}
+
+function getInitials(name, fallback = "CO") {
+  if (!name) return fallback;
+  const initials = name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+  return initials || fallback;
+}
 
 const ACTIVITY_FILTERS = [
   { label: "7 Days", value: "7" },
@@ -63,6 +101,7 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [companyName, setCompanyName] = useState("My Company");
+  const [avatarUrl, setAvatarUrl] = useState(null);
   const [activityFilter, setActivityFilter] = useState("7");
   const [jobs, setJobs] = useState([]);
   const [applications, setApplications] = useState([]);
@@ -85,27 +124,35 @@ export default function Dashboard() {
       const reputationData = await getMyReputation();
       setReputation(reputationData);
 
+      const { data: profileData, error: profileError } = await supabase
+        .from("profiles")
+        .select("avatar_url")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      if (profileError) throw profileError;
+
+      setAvatarUrl(profileData?.avatar_url || null);
+
       // Kuhaon ang verified company name.
-      const { data: company, error: companyError } =
-        await supabase
-          .from("employer_verifications")
-          .select("company_name")
-          .eq("employer_id", user.id)
-          .eq("status", "Verified")
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
+      const { data: company, error: companyError } = await supabase
+        .from("employer_verifications")
+        .select("company_name")
+        .eq("employer_id", user.id)
+        .eq("status", "Verified")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
 
       if (companyError) throw companyError;
 
       setCompanyName(company?.company_name || "My Company");
 
       // Kuhaon ang tanan postings sa employer.
-      const { data: jobsData, error: jobsError } =
-        await supabase
-          .from("jobLists")
-          .select("id, title, status, is_archived, created_at")
-          .eq("employer_id", user.id);
+      const { data: jobsData, error: jobsError } = await supabase
+        .from("jobLists")
+        .select("id, title, status, is_archived, created_at")
+        .eq("employer_id", user.id);
 
       if (jobsError) throw jobsError;
 
@@ -132,9 +179,7 @@ export default function Dashboard() {
 
       // Ipakita ang five most recent applications.
       const recent = allApplications.slice(0, 5).map((item) => {
-        const job = allJobs.find(
-          (entry) => entry.id === item.job_id
-        );
+        const job = allJobs.find((entry) => entry.id === item.job_id);
 
         return {
           ...item,
@@ -181,19 +226,14 @@ export default function Dashboard() {
     (item) => item.status === "Awaiting Final Decision"
   ).length;
 
-  const hired = applications.filter(
-    (item) => item.status === "Hired"
-  ).length;
+  const hired = applications.filter((item) => item.status === "Hired").length;
 
   const notSelected = applications.filter(
     (item) => item.status === "Not Selected"
   ).length;
 
   const inProgress =
-    applicationSubmitted +
-    underReview +
-    interviewStage +
-    awaitingDecision;
+    applicationSubmitted + underReview + interviewStage + awaitingDecision;
 
   const statusTotal =
     applicationSubmitted +
@@ -220,9 +260,7 @@ export default function Dashboard() {
         );
 
         const getCount = (status) =>
-          jobApplications.filter(
-            (item) => item.status === status
-          ).length;
+          jobApplications.filter((item) => item.status === status).length;
 
         return {
           ...job,
@@ -247,32 +285,27 @@ export default function Dashboard() {
     if (activityFilter === "7" || activityFilter === "30") {
       const dayCount = Number(activityFilter);
 
-      const buckets = Array.from(
-        { length: dayCount },
-        (_, index) => {
-          const date = new Date(now);
+      const buckets = Array.from({ length: dayCount }, (_, index) => {
+        const date = new Date(now);
 
-          date.setHours(0, 0, 0, 0);
-          date.setDate(date.getDate() - (dayCount - 1 - index));
+        date.setHours(0, 0, 0, 0);
+        date.setDate(date.getDate() - (dayCount - 1 - index));
 
-          return {
-            key: `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`,
-            label:
-              activityFilter === "7"
-                ? date.toLocaleDateString("en-PH", {
-                    weekday: "short",
-                  })
-                : date.toLocaleDateString("en-PH", {
-                    day: "numeric",
-                  }),
-            count: 0,
-          };
-        }
-      );
+        return {
+          key: `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`,
+          label:
+            activityFilter === "7"
+              ? date.toLocaleDateString("en-PH", {
+                  weekday: "short",
+                })
+              : date.toLocaleDateString("en-PH", {
+                  day: "numeric",
+                }),
+          count: 0,
+        };
+      });
 
-      const bucketMap = new Map(
-        buckets.map((bucket) => [bucket.key, bucket])
-      );
+      const bucketMap = new Map(buckets.map((bucket) => [bucket.key, bucket]));
 
       applications.forEach((item) => {
         const date = new Date(item.created_at);
@@ -309,11 +342,7 @@ export default function Dashboard() {
       ];
     }
 
-    const start = new Date(
-      firstDate.getFullYear(),
-      firstDate.getMonth(),
-      1
-    );
+    const start = new Date(firstDate.getFullYear(), firstDate.getMonth(), 1);
 
     const monthCount =
       (now.getFullYear() - start.getFullYear()) * 12 +
@@ -321,37 +350,26 @@ export default function Dashboard() {
       start.getMonth() +
       1;
 
-    const buckets = Array.from(
-      { length: monthCount },
-      (_, index) => {
-        const date = new Date(
-          start.getFullYear(),
-          start.getMonth() + index,
-          1
-        );
+    const buckets = Array.from({ length: monthCount }, (_, index) => {
+      const date = new Date(start.getFullYear(), start.getMonth() + index, 1);
 
-        return {
-          key: `${date.getFullYear()}-${date.getMonth()}`,
-          label: date.toLocaleDateString("en-PH", {
-            month: "short",
-          }),
-          count: 0,
-        };
-      }
-    );
+      return {
+        key: `${date.getFullYear()}-${date.getMonth()}`,
+        label: date.toLocaleDateString("en-PH", {
+          month: "short",
+        }),
+        count: 0,
+      };
+    });
 
-    const bucketMap = new Map(
-      buckets.map((bucket) => [bucket.key, bucket])
-    );
+    const bucketMap = new Map(buckets.map((bucket) => [bucket.key, bucket]));
 
     applications.forEach((item) => {
       const date = new Date(item.created_at);
 
       if (Number.isNaN(date.getTime())) return;
 
-      const bucket = bucketMap.get(
-        `${date.getFullYear()}-${date.getMonth()}`
-      );
+      const bucket = bucketMap.get(`${date.getFullYear()}-${date.getMonth()}`);
 
       if (bucket) bucket.count += 1;
     });
@@ -402,6 +420,22 @@ export default function Dashboard() {
     }
   };
 
+  const reputationDetails = getReputationDetails(reputation?.score);
+  const numericScore =
+    reputation?.score !== null &&
+    reputation?.score !== undefined &&
+    Number.isFinite(Number(reputation.score))
+      ? Math.max(0, Math.min(100, Number(reputation.score)))
+      : null;
+  const tierText =
+    reputationDetails?.label ||
+    (numericScore !== null
+      ? getReputationTier(numericScore)
+      : "No reputation available");
+  const tierColor = reputationDetails?.color || "#64748B";
+  const tierBg = reputationDetails?.bg || "#F1F5F9";
+  const companyInitials = getInitials(companyName);
+
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
       <TopNav />
@@ -418,58 +452,68 @@ export default function Dashboard() {
         }
       >
         {/* Header */}
-        <View style={styles.header}>
-          <Text style={styles.greeting}>Employer Dashboard</Text>
-          <Text style={styles.companyName}>{companyName}</Text>
-          <Text style={styles.subtitle}>
-            Overview of your job postings and applications
+        <View style={styles.dashCompanyHeader}>
+          {avatarUrl ? (
+            <Image
+              source={{ uri: avatarUrl }}
+              style={styles.dashCompanyAvatarImage}
+              resizeMode="cover"
+            />
+          ) : (
+            <View style={styles.dashCompanyAvatar}>
+              <Text style={styles.dashCompanyAvatarText}>
+                {companyInitials}
+              </Text>
+            </View>
+          )}
+          <Text style={styles.dashCompanyHeaderName} numberOfLines={1}>
+            {companyName}
           </Text>
         </View>
 
         {loading ? (
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color="#2623D3" />
-            <Text style={styles.loadingText}>
-              Loading dashboard...
-            </Text>
+            <Text style={styles.loadingText}>Loading dashboard...</Text>
           </View>
         ) : (
           <>
             {/* Employer Reputation */}
-            <View style={styles.reputationCard}>
+            <View style={styles.dashReputationCard}>
               <View style={styles.reputationHeader}>
-                <View>
-                  <Text style={styles.reputationTitle}>
-                    Employer Reputation
-                  </Text>
-
+                <View style={styles.performanceTitleWrap}>
+                  <Text style={styles.reputationTitle}>Employer Reputation</Text>
                   <Text style={styles.reputationSubtitle}>
                     Your accountability and hiring reliability
                   </Text>
                 </View>
+              </View>
 
+              <View
+                style={[
+                  styles.dashReputationPill,
+                  { backgroundColor: tierBg, borderWidth: 0 },
+                ]}
+              >
                 <Ionicons
-                  name="shield-checkmark-outline"
-                  size={27}
-                  color="#2623D3"
+                  name="shield-checkmark"
+                  size={18}
+                  color={tierColor}
                 />
-              </View>
 
-              <View style={styles.reputationScoreRow}>
-                <Text style={styles.reputationScore}>
-                  {reputation?.score ?? "--"}
+                <Text
+                  style={[styles.dashReputationPillLabel, { color: tierColor }]}
+                  numberOfLines={1}
+                >
+                  {tierText}
                 </Text>
 
-                <Text style={styles.reputationOutOf}>
-                  /100
+                <Text
+                  style={[styles.dashReputationPillScore, { color: tierColor }]}
+                >
+                  {numericScore !== null ? `${numericScore}/100` : "--/100"}
                 </Text>
               </View>
-
-              <Text style={styles.reputationTier}>
-                {reputation
-                  ? getReputationTier(Number(reputation.score))
-                  : "No reputation available"}
-              </Text>
             </View>
 
             {/* Summary Cards */}
@@ -569,16 +613,12 @@ export default function Dashboard() {
 
             {/* Application Activity */}
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>
-                Application Activity
-              </Text>
+              <Text style={styles.sectionTitle}>Application Activity</Text>
             </View>
 
             <View style={styles.card}>
               <View style={styles.activityHeader}>
-                <Text style={styles.cardSubtitle}>
-                  Applications received
-                </Text>
+                <Text style={styles.cardSubtitle}>Applications received</Text>
 
                 <View style={styles.filterRow}>
                   {ACTIVITY_FILTERS.map((filter) => (
@@ -589,9 +629,7 @@ export default function Dashboard() {
                         activityFilter === filter.value &&
                           styles.filterButtonActive,
                       ]}
-                      onPress={() =>
-                        setActivityFilter(filter.value)
-                      }
+                      onPress={() => setActivityFilter(filter.value)}
                       activeOpacity={0.8}
                     >
                       <Text
@@ -636,10 +674,7 @@ export default function Dashboard() {
                                 : styles.chartColumn
                             }
                           >
-                            <Text
-                              style={styles.chartValue}
-                              numberOfLines={1}
-                            >
+                            <Text style={styles.chartValue} numberOfLines={1}>
                               {item.count > 0 ? item.count : ""}
                             </Text>
 
@@ -657,10 +692,7 @@ export default function Dashboard() {
                               />
                             </View>
 
-                            <Text
-                              style={styles.chartLabel}
-                              numberOfLines={1}
-                            >
+                            <Text style={styles.chartLabel} numberOfLines={1}>
                               {showDateLabel ? item.label : ""}
                             </Text>
                           </View>
@@ -693,9 +725,7 @@ export default function Dashboard() {
               ) : (
                 postingPerformance.map((job, index) => {
                   const maxApplicants = Math.max(
-                    ...postingPerformance.map(
-                      (item) => item.applicantCount
-                    ),
+                    ...postingPerformance.map((item) => item.applicantCount),
                     1
                   );
 
@@ -736,8 +766,7 @@ export default function Dashboard() {
                             styles.performanceBar,
                             {
                               width: `${
-                                (job.applicantCount / maxApplicants) *
-                                100
+                                (job.applicantCount / maxApplicants) * 100
                               }%`,
                             },
                           ]}
@@ -765,19 +794,11 @@ export default function Dashboard() {
               {activeJobs.length > 5 && (
                 <TouchableOpacity
                   style={styles.seeAllButton}
-                  onPress={() =>
-                    router.push("/(tabs)/(employer)/jobs")
-                  }
+                  onPress={() => router.push("/(tabs)/(employer)/jobs")}
                   activeOpacity={0.8}
                 >
-                  <Text style={styles.seeAllText}>
-                    View all job postings
-                  </Text>
-                  <Ionicons
-                    name="arrow-forward"
-                    size={16}
-                    color="#2623D3"
-                  />
+                  <Text style={styles.seeAllText}>View all job postings</Text>
+                  <Ionicons name="arrow-forward" size={16} color="#2623D3" />
                 </TouchableOpacity>
               )}
             </View>
@@ -814,14 +835,10 @@ export default function Dashboard() {
 
             {/* Recent Applications */}
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>
-                Recent Applications
-              </Text>
+              <Text style={styles.sectionTitle}>Recent Applications</Text>
 
               <TouchableOpacity
-                onPress={() =>
-                  router.push("/(tabs)/(employer)/applicants")
-                }
+                onPress={() => router.push("/(tabs)/(employer)/applicants")}
               >
                 <Text style={styles.viewAll}>View All</Text>
               </TouchableOpacity>
@@ -855,9 +872,7 @@ export default function Dashboard() {
                     ]}
                     activeOpacity={0.8}
                     onPress={() =>
-                      router.push(
-                        `/employerModal/applicant-detail/${item.id}`
-                      )
+                      router.push(`/employerModal/applicant-detail/${item.id}`)
                     }
                   >
                     <View style={styles.avatar}>
@@ -873,29 +888,20 @@ export default function Dashboard() {
                     </View>
 
                     <View style={styles.applicantInfo}>
-                      <Text
-                        style={styles.applicantName}
-                        numberOfLines={1}
-                      >
+                      <Text style={styles.applicantName} numberOfLines={1}>
                         {item.applicantName}
                       </Text>
 
-                      <Text
-                        style={styles.jobTitle}
-                        numberOfLines={1}
-                      >
+                      <Text style={styles.jobTitle} numberOfLines={1}>
                         {item.jobTitle}
                       </Text>
 
                       <Text style={styles.dateText}>
-                        {new Date(item.created_at).toLocaleDateString(
-                          "en-PH",
-                          {
-                            month: "short",
-                            day: "numeric",
-                            year: "numeric",
-                          }
-                        )}
+                        {new Date(item.created_at).toLocaleDateString("en-PH", {
+                          month: "short",
+                          day: "numeric",
+                          year: "numeric",
+                        })}
                       </Text>
                     </View>
 
@@ -903,9 +909,7 @@ export default function Dashboard() {
                       style={[
                         styles.statusBadge,
                         {
-                          backgroundColor: getStatusBackground(
-                            item.status
-                          ),
+                          backgroundColor: getStatusBackground(item.status),
                         },
                       ]}
                     >
@@ -932,28 +936,23 @@ export default function Dashboard() {
 }
 
 // Reusable statistics card
-function StatCard({
-  icon,
-  title,
-  value,
-  color,
-  background,
-  detail,
-}) {
+function StatCard({ icon, title, value, color, background }) {
   return (
     <View style={styles.statCard}>
-      <View
-        style={[
-          styles.statIcon,
-          { backgroundColor: background },
-        ]}
-      >
-        <Ionicons name={icon} size={22} color={color} />
-      </View>
+      <View style={styles.statTopRow}>
+        <View style={[styles.statIcon, { backgroundColor: background }]}>
+          <Ionicons name={icon} size={20} color={color} />
+        </View>
 
-      <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.statLabel}>{title}</Text>
-      <Text style={styles.statDetail}>{detail}</Text>
+        <View style={styles.statHeaderText}>
+          <Text style={styles.statLabel} numberOfLines={1}>
+            {title}
+          </Text>
+          <Text style={styles.statValue} numberOfLines={1}>
+            {value}
+          </Text>
+        </View>
+      </View>
     </View>
   );
 }
@@ -980,23 +979,16 @@ function OverviewRow({ label, value, icon, color }) {
     </View>
   );
 }
-
 // Application status legend
 function StatusLegend({ label, value, color }) {
   return (
     <View style={styles.legendItem}>
-      <View
-        style={[
-          styles.legendDot,
-          { backgroundColor: color },
-        ]}
-      />
+      <View style={[styles.legendDot, { backgroundColor: color }]} />
       <Text style={styles.legendLabel}>{label}</Text>
       <Text style={styles.legendValue}>{value}</Text>
     </View>
   );
 }
-
 // Empty state for analytics
 function EmptyMessage({ message }) {
   return (
