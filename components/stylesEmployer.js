@@ -17,18 +17,18 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: 12,
-    paddingTop: 20,
+    paddingTop: 0,
     paddingBottom: 40,
   },
   reputationScrollContent: {
     paddingHorizontal: 12,
-    paddingTop: 18,
+    paddingTop: 0,
     paddingBottom: 35,
   },
 
   // Shared Employer Header, Search & List
   header: {
-    marginBottom: 24,
+    marginBottom: 20,
   },
   applicantsHeader: {
     flexDirection: "row",
@@ -93,8 +93,8 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   jobsSearchWrapper: {
-    paddingHorizontal: 20,
-    marginBottom: 12,
+    paddingHorizontal: 12,
+    marginBottom: 14,
   },
   searchBarContainer: {
     flexDirection: "row",
@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
   jobsListContent: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 12,
     paddingBottom: 30,
   },
 
@@ -310,8 +310,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 20,
-    paddingTop: 16,
+    paddingHorizontal: 12,
+    paddingTop: 0,
     paddingBottom: 12,
   },
   employerHeaderTitle: {
@@ -347,8 +347,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     borderRadius: 17,
     padding: 14,
-    flexDirection: "row",
-    alignItems: "center",
     borderWidth: 1,
     borderColor: "#EEF0F8",
   },
@@ -382,6 +380,16 @@ const styles = StyleSheet.create({
   jobCardCompany: {
     fontSize: 12,
     color: "#7381A2",
+    flexShrink: 1,
+  },
+  jobCardTag: {
+    fontSize: 10,
+    fontWeight: "600",
+    color: "#2623D3",
+    backgroundColor: "#EEF2FF",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 10,
   },
   jobStatusPill: {
     paddingHorizontal: 8,
@@ -409,16 +417,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  jobCardTag: {
-    fontSize: 10,
-    fontWeight: "600",
-    color: "#2623D3",
-    backgroundColor: "#EEF2FF",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 10,
-    alignSelf: "flex-end",
-  },
   jobCardSalary: {
     color: "#2623D3",
     fontSize: 11,
@@ -431,7 +429,7 @@ const styles = StyleSheet.create({
   },
   jobCardApplicantsText: {
     fontSize: 11,
-    fontWeight: "600",
+    fontWeight: "700",
     color: "#2623D3",
   },
   employerModalContainer: {
@@ -442,14 +440,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 12,
-    paddingBottom: 12,
-    backgroundColor: "#F6F8FF",
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 14,
+    backgroundColor: "#FFFFFF",
     borderBottomWidth: 1,
     borderColor: "#EEF0F8",
   },
   employerModalHeading: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: "800",
     color: "#111C4B",
   },
@@ -459,29 +458,42 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   employerCloseModalBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    backgroundColor: "#F6F8FF",
+    padding: 4,
     justifyContent: "center",
     alignItems: "center",
+  },
+  employerFormScrollContent: {
+    padding: 14,
+    paddingBottom: 32,
+    gap: 14,
+  },
+  employerSectionCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 17,
+    padding: 14,
     borderWidth: 1,
     borderColor: "#EEF0F8",
   },
-  employerFormScrollContent: {
-    padding: 20,
-    paddingBottom: 40,
+  employerSectionCardTitle: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: "#111C4B",
+    marginBottom: 4,
+  },
+  employerSectionCardHint: {
+    fontSize: 12,
+    color: "#7381A2",
+    marginBottom: 6,
   },
   allowanceBox: {
-    backgroundColor: "#F5F7FA",
-    borderRadius: 12,
+    backgroundColor: "#F6F8FF",
+    borderRadius: 14,
     padding: 14,
-    marginBottom: 18,
     borderWidth: 1,
     borderColor: "#E2E8F0",
   },
   allowanceTitle: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "700",
     marginBottom: 6,
     color: "#111C4B",
@@ -489,24 +501,30 @@ const styles = StyleSheet.create({
   allowanceTrialText: {
     color: "#15803D",
     fontSize: 13,
+    fontWeight: "600",
+    lineHeight: 19,
   },
   allowancePlanText: {
     fontSize: 13,
-    color: "#334155",
+    fontWeight: "700",
+    color: "#2623D3",
   },
   allowanceRemainingText: {
     fontSize: 13,
     color: "#15803D",
+    fontWeight: "600",
     marginTop: 4,
   },
   allowanceHintText: {
     fontSize: 12,
     color: "#64748B",
     marginTop: 4,
+    lineHeight: 18,
   },
   allowanceExhaustedText: {
     fontSize: 13,
     color: "#334155",
+    lineHeight: 19,
     marginBottom: 10,
   },
   checkboxRow: {
@@ -515,20 +533,21 @@ const styles = StyleSheet.create({
   },
   checkboxLabel: {
     fontSize: 13,
+    fontWeight: "600",
     marginLeft: 8,
     flex: 1,
-    color: "#334155",
+    color: "#111C4B",
   },
   simulatedNote: {
     fontSize: 11,
-    color: "#64748B",
-    marginTop: 6,
+    color: "#7381A2",
+    marginTop: 8,
   },
   featuredBox: {
     backgroundColor: "#FFFBEB",
-    borderRadius: 12,
+    borderRadius: 14,
     padding: 14,
-    marginBottom: 18,
+    marginTop: 12,
     borderWidth: 1,
     borderColor: "#FDE68A",
   },
@@ -545,6 +564,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: "#78350F",
     marginTop: 3,
+    lineHeight: 17,
   },
   featuredFooterBox: {
     marginTop: 10,
@@ -555,6 +575,7 @@ const styles = StyleSheet.create({
   featuredDescription: {
     fontSize: 12,
     color: "#92400E",
+    lineHeight: 17,
   },
   featuredSimulatedNote: {
     fontSize: 11,
@@ -568,12 +589,15 @@ const styles = StyleSheet.create({
     marginBottom: 6,
     marginTop: 12,
   },
+  employerLabelFirst: {
+    marginTop: 4,
+  },
   employerLabelSpaced: {
     marginTop: 16,
   },
   employerInput: {
     borderWidth: 1,
-    borderColor: "#EEF0F8",
+    borderColor: "#E2E8F0",
     borderRadius: 14,
     padding: 12,
     fontSize: 13,
@@ -585,12 +609,13 @@ const styles = StyleSheet.create({
     marginTop: 0,
   },
   employerDescriptionInput: {
-    height: 100,
+    height: 104,
     textAlignVertical: "top",
   },
   salarySeparator: {
     color: "#7381A2",
     fontWeight: "700",
+    fontSize: 12,
   },
   employerToggleRow: {
     flexDirection: "row",
@@ -602,9 +627,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 12,
-    backgroundColor: "#EEF2FF",
+    backgroundColor: "#F6F8FF",
     borderWidth: 1,
-    borderColor: "#C7D2FE",
+    borderColor: "#E2E8F0",
   },
   employerToggleChipActive: {
     backgroundColor: "#2623D3",
@@ -613,7 +638,7 @@ const styles = StyleSheet.create({
   employerToggleChipText: {
     fontSize: 12,
     fontWeight: "700",
-    color: "#2623D3",
+    color: "#56617B",
   },
   employerToggleChipTextActive: {
     color: "#FFFFFF",
@@ -655,16 +680,16 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   employerSkillInputContainer: {
-    flex: 1,
-    height: 48,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 15,
+    height: 46,
+    backgroundColor: "#F6F8FF",
+    borderRadius: 14,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    paddingHorizontal: 14,
+    paddingLeft: 14,
+    paddingRight: 8,
     borderWidth: 1,
-    borderColor: "#EEF0F8",
+    borderColor: "#E2E8F0",
   },
   employerTagTextInput: {
     flex: 1,
@@ -673,19 +698,19 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   employerAddSkillBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
+    width: 30,
+    height: 30,
+    borderRadius: 9,
     backgroundColor: "#2623D3",
     justifyContent: "center",
     alignItems: "center",
   },
   employerSuggestionsDropdown: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "#F6F8FF",
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#EEF0F8",
-    marginTop: 4,
+    borderColor: "#E2E8F0",
+    marginTop: 6,
     padding: 6,
     gap: 4,
   },
@@ -695,8 +720,8 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 8,
     paddingHorizontal: 10,
-    borderRadius: 8,
-    backgroundColor: "#F6F8FF",
+    borderRadius: 9,
+    backgroundColor: "#FFFFFF",
   },
   employerSuggestionText: {
     fontSize: 12,
@@ -707,21 +732,21 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 8,
-    marginTop: 12,
+    marginTop: 10,
   },
   employerSkillPill: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
     backgroundColor: "#EEF2FF",
-    paddingHorizontal: 10,
+    paddingHorizontal: 11,
     paddingVertical: 6,
     borderRadius: 50,
     borderWidth: 1,
     borderColor: "#C7D2FE",
   },
   employerRequirementPill: {
-    backgroundColor: "#F1F5F9",
+    backgroundColor: "#F6F8FF",
     borderColor: "#CBD5E1",
   },
   employerSkillPillText: {
@@ -730,19 +755,23 @@ const styles = StyleSheet.create({
     color: "#2623D3",
   },
   employerRequirementPillText: {
-    color: "#0F172A",
+    color: "#111C4B",
   },
   detailsFooter: {
     backgroundColor: "#FFFFFF",
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingTop: 12,
-    paddingBottom: 10,
+    paddingBottom: 14,
+    borderTopWidth: 1,
+    borderColor: "#EEF0F8",
   },
   detailsApply: {
     backgroundColor: "#2623D3",
     borderRadius: 100,
-    padding: 17,
+    paddingVertical: 15,
+    paddingHorizontal: 20,
     alignItems: "center",
+    justifyContent: "center",
   },
   detailsApplyText: {
     color: "#FFFFFF",
@@ -1926,19 +1955,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     marginBottom: 10,
   },
-  dashReputationCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 18,
-    padding: 18,
-    marginBottom: 18,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
-  },
+
   dashReputationBadge: {
     flexDirection: "row",
     alignItems: "center",
@@ -2091,7 +2108,7 @@ const styles = StyleSheet.create({
     color: "#2623D3",
   },
   dashCompanyHeaderName: {
-    flex: 1,
+
     fontSize: 20,
     fontWeight: "800",
     color: "#111C4B",
@@ -2099,8 +2116,8 @@ const styles = StyleSheet.create({
   dashReputationCard: {
     backgroundColor: "#FFFFFF",
     borderRadius: 16,
-    padding: 16,
-    marginBottom: 18,
+    padding: 10,
+    marginBottom: 10,
     borderWidth: 1,
     borderColor: "#E5E7EB",
   },
@@ -2108,20 +2125,19 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 10,
-    marginTop: 14,
+    gap: 8,
+    marginTop: 10,
     paddingVertical: 12,
     paddingHorizontal: 14,
-    borderRadius: 12,
+    borderRadius: 100,
   },
   dashReputationPillLabel: {
     flex: 1,
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: "800",
-    textAlign: "center",
   },
   dashReputationPillScore: {
-    fontSize: 15,
+    fontSize: 24,
     fontWeight: "800",
   },
   statTopRow: {
@@ -2138,6 +2154,31 @@ const styles = StyleSheet.create({
     height: 50,
     borderRadius: 25,
     backgroundColor: "#EEF2FF",
+  },
+  dashCompanyHeaderTextWrap: {
+    flex: 1,
+    minWidth: 0,
+  },
+  dashCompanyTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  dashCompanySubtitle: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#64748B",
+    marginTop: 4,
+  },
+  dashReputationScoreInline: {
+    flexDirection: "row",
+    alignItems: "baseline",
+  },
+  dashReputationScoreMax: {
+    fontSize: 11,
+    fontWeight: "700",
+    opacity: 0.75,
+    marginLeft: 1,
   },
 });
 

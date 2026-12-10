@@ -1,10 +1,11 @@
-import { Ionicons } from "@expo/vector-icons";
+import { FontAwesome6, Ionicons, Octicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Image,
   Modal,
   ScrollView,
   Text,
@@ -39,6 +40,277 @@ const SUGGESTED_REQUIREMENTS = [
   "Problem Solving Mindset",
   "Team Collaboration",
 ];
+
+function getTimeAgo(dateString) {
+  if (!dateString) return "";
+
+  const now = new Date();
+  const created = new Date(dateString);
+  const diffInSeconds = Math.floor((now - created) / 1000);
+
+  const diffInMinutes = Math.floor(diffInSeconds / 60);
+  const diffInHours = Math.floor(diffInMinutes / 60);
+  const diffInDays = Math.floor(diffInHours / 24);
+  const diffInMonths = Math.floor(diffInDays / 30);
+  const diffInYears = Math.floor(diffInDays / 365);
+
+  if (diffInSeconds < 60) return "Just now";
+  if (diffInMinutes < 60) return `${diffInMinutes}m ago`;
+  if (diffInHours < 24) return `${diffInHours}h ago`;
+  if (diffInDays === 0) return "Today";
+  if (diffInDays === 1) return "Yesterday";
+  if (diffInDays < 30) return `${diffInDays} days ago`;
+  if (diffInMonths === 1) return "1 month ago";
+  if (diffInMonths < 12) return `${diffInMonths} months ago`;
+  if (diffInYears === 1) return "1 year ago";
+  return `${diffInYears} years ago`;
+}
+
+function parseSalary(salaryStr) {
+  if (!salaryStr) return { amount: "Negotiable", interval: "" };
+
+  const match = String(salaryStr).match(
+    /^(.*?)(\s*(?:\/|per)\s*[a-zA-Z]+)$/i
+  );
+
+  if (match) {
+    return {
+      amount: match[1].trim(),
+      interval: match[2].trim(),
+    };
+  }
+
+  return { amount: String(salaryStr).trim(), interval: "" };
+}
+
+function EmployerJobCard({ job, onPress }) {
+  const { amount, interval } = parseSalary(job.salary);
+  const isOpen = job.status === "open";
+  const avatarUrl = job?.avatar_url || null;
+  const companyName = job?.companyName || "My Company";
+  const applicantCount = Number(job.applicantsCount || 0);
+  const initials =
+    companyName
+      .split(" ")
+      .filter(Boolean)
+      .map((part) => part[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase() || "CO";
+
+  return (
+    <View
+      style={[
+        styles.jobCardCard,
+        {
+          padding: 0,
+          overflow: "hidden",
+          position: "relative",
+        },
+      ]}
+    >
+      {/* Top-Right Corner Status Badge */}
+      <View
+        style={[
+          styles.jobStatusPill,
+          isOpen ? styles.jobStatusPillOpen : styles.jobStatusPillClosed,
+          {
+            position: "absolute",
+            top: 0,
+            right: 0,
+            zIndex: 3,
+            borderTopRightRadius: 17,
+            borderBottomLeftRadius: 12,
+            borderTopLeftRadius: 0,
+            borderBottomRightRadius: 0,
+            paddingHorizontal: 10,
+            paddingVertical: 5,
+          },
+        ]}
+      >
+        <Text
+          style={[
+            styles.jobStatusPillText,
+            isOpen
+              ? styles.jobStatusPillTextOpen
+              : styles.jobStatusPillTextClosed,
+          ]}
+        >
+          {String(job.status || "open").toUpperCase()}
+        </Text>
+      </View>
+
+      {/* Subtle Decorative Shapes */}
+      <View
+        style={{
+          position: "absolute",
+          top: -30,
+          left: -34,
+          width: 100,
+          height: 100,
+          borderRadius: 55,
+          backgroundColor: "#EEF2FF",
+          opacity: 0.65,
+          pointerEvents: "none",
+        }}
+      />
+      <View
+        style={{
+          position: "absolute",
+          top: -10,
+          left: -4,
+          width: 60,
+          height: 60,
+          borderRadius: 30,
+          backgroundColor: "#C7D2FE",
+          opacity: 0.35,
+          pointerEvents: "none",
+        }}
+      />
+      <View
+        style={{
+          position: "absolute",
+          bottom: -48,
+          right: -40,
+          width: 120,
+          height: 120,
+          borderRadius: 70,
+          backgroundColor: "#F4F6FF",
+          opacity: 0.9,
+          pointerEvents: "none",
+        }}
+      />
+
+      <TouchableOpacity
+        activeOpacity={0.8}
+        onPress={onPress}
+        style={{ flex: 1, zIndex: 1, padding: 14 }}
+      >
+        {/* Top Section */}
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "flex-start",
+            gap: 10,
+            paddingRight: 52,
+          }}
+        >
+          <View
+            style={[
+              styles.jobCardIconBox,
+              {
+                backgroundColor: avatarUrl ? "transparent" : "#FFD166",
+                overflow: "hidden",
+              },
+            ]}
+          >
+            {avatarUrl ? (
+              <Image
+                source={{ uri: avatarUrl }}
+                style={{ width: "100%", height: "100%" }}
+              />
+            ) : (
+              <Text
+                style={{
+                  color: "#111C4B",
+                  fontSize: 14,
+                  fontWeight: "800",
+                }}
+              >
+                {initials}
+              </Text>
+            )}
+          </View>
+
+          <View style={{ flex: 1, gap: 4, alignSelf: "center" }}>
+            <Text style={styles.jobCardTitle} numberOfLines={2}>
+              {job.title}
+            </Text>
+
+            <Text style={styles.jobCardCompany} numberOfLines={1}>
+              {companyName}
+            </Text>
+          </View>
+
+          {/* Right Column: Time ago aligned on the right */}
+          <View
+            style={{
+              alignItems: "flex-end",
+              justifyContent: "flex-end",
+              alignSelf: "stretch",
+              marginRight: -52,
+              paddingTop: 22,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 3,
+              }}
+            >
+              <Octicons name="clock-fill" size={9} color="#7381A2" />
+              <Text style={{ fontSize: 10, color: "#7381A2" }}>
+                {getTimeAgo(job.created_at)}
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Bottom Section: Tag, Total Applicants, Salary */}
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            marginTop: 12,
+            borderTopWidth: 1,
+            borderTopColor: "#EEF0F8",
+            paddingTop: 10,
+            gap: 8,
+          }}
+        >
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 8,
+              flexShrink: 1,
+            }}
+          >
+            <View style={styles.jobCardMeta}>
+              <Text style={styles.jobCardTag}>
+                {job.position || job.job_type}
+              </Text>
+            </View>
+
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 4,
+              }}
+            >
+              <FontAwesome6 name="users" size={11} color="#2623D3" />
+              <Text style={styles.jobCardApplicantsText}>
+                {applicantCount} Total applicants
+              </Text>
+            </View>
+          </View>
+
+          <Text style={styles.jobCardSalary} numberOfLines={1}>
+            <Text style={{ fontSize: 12, fontWeight: "700" }}>{amount}</Text>
+            {!!interval && (
+              <Text style={{ color: "#7381A2", fontSize: 11 }}>
+                {interval}
+              </Text>
+            )}
+          </Text>
+        </View>
+      </TouchableOpacity>
+    </View>
+  );
+}
 
 export default function EmployerJobsScreen() {
   const [jobs, setJobs] = useState([]);
@@ -79,7 +351,6 @@ export default function EmployerJobsScreen() {
   const [skillInput, setSkillInput] = useState("");
   const [selectedSkills, setSelectedSkills] = useState([]);
 
-  // Check employer's available posting allowance
   const loadPostingInfo = async () => {
     const {
       data: { user },
@@ -89,7 +360,6 @@ export default function EmployerJobsScreen() {
     if (userError) throw userError;
     if (!user) throw new Error("Please log in again.");
 
-    // Check whether the free trial has already been used.
     const { data: billing, error: billingError } = await supabase
       .from("employer_billing_accounts")
       .select("free_trial_used")
@@ -114,15 +384,13 @@ export default function EmployerJobsScreen() {
       return;
     }
 
-    // Check for an active subscription.
-    const { data: subscription, error: subscriptionError } =
-      await supabase
-        .from("employer_subscriptions")
-        .select("plan, monthly_post_limit, expires_at")
-        .eq("employer_id", user.id)
-        .eq("status", "Active")
-        .gt("expires_at", new Date().toISOString())
-        .maybeSingle();
+    const { data: subscription, error: subscriptionError } = await supabase
+      .from("employer_subscriptions")
+      .select("plan, monthly_post_limit, expires_at")
+      .eq("employer_id", user.id)
+      .eq("status", "Active")
+      .gt("expires_at", new Date().toISOString())
+      .maybeSingle();
 
     if (subscriptionError) throw subscriptionError;
 
@@ -130,21 +398,14 @@ export default function EmployerJobsScreen() {
     let remaining = 0;
 
     if (subscription) {
-      // Get the current month using Philippine time.
       const dateParts = new Intl.DateTimeFormat("en", {
         timeZone: "Asia/Manila",
         year: "numeric",
         month: "2-digit",
       }).formatToParts(new Date());
 
-      const year = dateParts.find(
-        (part) => part.type === "year"
-      ).value;
-
-      const month = dateParts.find(
-        (part) => part.type === "month"
-      ).value;
-
+      const year = dateParts.find((part) => part.type === "year").value;
+      const month = dateParts.find((part) => part.type === "month").value;
       const monthStart = `${year}-${month}-01`;
 
       const { data: usage, error: usageError } = await supabase
@@ -157,11 +418,7 @@ export default function EmployerJobsScreen() {
       if (usageError) throw usageError;
 
       postsUsed = usage?.posts_used || 0;
-
-      remaining = Math.max(
-        0,
-        subscription.monthly_post_limit - postsUsed
-      );
+      remaining = Math.max(0, subscription.monthly_post_limit - postsUsed);
     }
 
     const requiresPayPerPost = !subscription || remaining <= 0;
@@ -202,7 +459,6 @@ export default function EmployerJobsScreen() {
           return `${val}`;
         };
 
-        // Peso sign only on min, no peso sign on max
         formattedResult = `₱${formatVal(min)} - ${formatVal(max)}`;
       }
     }
@@ -222,7 +478,6 @@ export default function EmployerJobsScreen() {
     }
 
     const activeInterval = interval === "yr" ? "yr" : "mo";
-    // Added spaces around the slash
     return `${formattedResult} / ${activeInterval}`;
   };
 
@@ -245,10 +500,7 @@ export default function EmployerJobsScreen() {
       if (error) throw error;
 
       if (profile.role !== "Employer") {
-        Alert.alert(
-          "Access Denied",
-          "Only employers can post jobs."
-        );
+        Alert.alert("Access Denied", "Only employers can post jobs.");
         return;
       }
 
@@ -295,7 +547,6 @@ export default function EmployerJobsScreen() {
     }
   };
 
-  // Reload employer jobs when screen is focused
   const loadJobs = async () => {
     setLoadingJobs(true);
 
@@ -312,7 +563,6 @@ export default function EmployerJobsScreen() {
         return;
       }
 
-      // Get jobs that have not been archived.
       const { data, error } = await supabase
         .from("jobLists")
         .select("*")
@@ -322,10 +572,15 @@ export default function EmployerJobsScreen() {
 
       if (error) throw error;
 
-      const {
-        data: verification,
-        error: verificationError,
-      } = await supabase
+      const { data: profileRow, error: profileError } = await supabase
+        .from("profiles")
+        .select("avatar_url")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      if (profileError) throw profileError;
+
+      const { data: verification, error: verificationError } = await supabase
         .from("employer_verifications")
         .select("company_name")
         .eq("employer_id", user.id)
@@ -336,34 +591,27 @@ export default function EmployerJobsScreen() {
 
       if (verificationError) throw verificationError;
 
-      // Get actual applicant counts for each job.
       const jobList = data || [];
       const jobIds = jobList.map((job) => job.id);
 
       let applications = [];
 
       if (jobIds.length > 0) {
-        const {
-          data: applicationData,
-          error: applicationsError,
-        } = await supabase
-          .from("applications")
-          .select("job_id")
-          .in("job_id", jobIds);
+        const { data: applicationData, error: applicationsError } =
+          await supabase
+            .from("applications")
+            .select("job_id")
+            .in("job_id", jobIds);
 
         if (applicationsError) throw applicationsError;
 
         applications = applicationData || [];
       }
 
-      // Count applications for each job.
       const applicantCounts = {};
-
       applications.forEach((application) => {
         const jobId = application.job_id;
-
-        applicantCounts[jobId] =
-          (applicantCounts[jobId] || 0) + 1;
+        applicantCounts[jobId] = (applicantCounts[jobId] || 0) + 1;
       });
 
       setJobs(
@@ -371,16 +619,14 @@ export default function EmployerJobsScreen() {
           ...job,
           position: job.job_type,
           companyName: verification?.company_name || "My Company",
+          avatar_url: profileRow?.avatar_url || null,
           applicantsCount: applicantCounts[job.id] || 0,
           skillRequirements: job.skills || "",
-          status: job.status.toLowerCase(),
+          status: (job.status || "open").toLowerCase(),
         }))
       );
     } catch (error) {
-      Alert.alert(
-        "Error",
-        error.message || "Unable to load jobs."
-      );
+      Alert.alert("Error", error.message || "Unable to load jobs.");
     } finally {
       setLoadingJobs(false);
     }
@@ -392,27 +638,19 @@ export default function EmployerJobsScreen() {
     }, [])
   );
 
-  const filteredJobs = jobs.filter(
-    (job) =>
-      job.title
-        .toLowerCase()
-        .includes(searchQuery.toLowerCase()) ||
-      job.companyName
-        .toLowerCase()
-        .includes(searchQuery.toLowerCase())
-  );
+  const filteredJobs = jobs.filter((job) => {
+    const keyword = searchQuery.trim().toLowerCase();
+    if (!keyword) return true;
+    return [job.title, job.companyName, job.position, job.skills, job.status]
+      .map((val) => String(val || "").toLowerCase())
+      .some((field) => field.includes(keyword));
+  });
 
   const handleAddRequirement = (reqToAdd) => {
     const formatted = reqToAdd.trim();
 
-    if (
-      formatted &&
-      !selectedRequirements.includes(formatted)
-    ) {
-      setSelectedRequirements([
-        ...selectedRequirements,
-        formatted,
-      ]);
+    if (formatted && !selectedRequirements.includes(formatted)) {
+      setSelectedRequirements([...selectedRequirements, formatted]);
     }
 
     setReqInput("");
@@ -420,19 +658,14 @@ export default function EmployerJobsScreen() {
 
   const handleRemoveRequirement = (reqToRemove) => {
     setSelectedRequirements(
-      selectedRequirements.filter(
-        (r) => r !== reqToRemove
-      )
+      selectedRequirements.filter((r) => r !== reqToRemove)
     );
   };
 
   const handleAddSkill = (skillToAdd) => {
     const formatted = skillToAdd.trim();
 
-    if (
-      formatted &&
-      !selectedSkills.includes(formatted)
-    ) {
+    if (formatted && !selectedSkills.includes(formatted)) {
       setSelectedSkills([...selectedSkills, formatted]);
     }
 
@@ -440,11 +673,7 @@ export default function EmployerJobsScreen() {
   };
 
   const handleRemoveSkill = (skillToRemove) => {
-    setSelectedSkills(
-      selectedSkills.filter(
-        (s) => s !== skillToRemove
-      )
-    );
+    setSelectedSkills(selectedSkills.filter((s) => s !== skillToRemove));
   };
 
   const handleCreateJob = async () => {
@@ -483,10 +712,7 @@ export default function EmployerJobsScreen() {
       return;
     }
 
-    if (
-      postingInfo.requiresPayPerPost &&
-      !usePayPerPost
-    ) {
+    if (postingInfo.requiresPayPerPost && !usePayPerPost) {
       Alert.alert(
         "Additional Posting Required",
         "Your free trial or monthly posting allowance is unavailable. Please agree to the ₱99 additional posting option to continue."
@@ -509,23 +735,23 @@ export default function EmployerJobsScreen() {
       }
 
       const rawSalaryInput = `${cleanMinStr} - ${cleanMaxStr}`;
-      const finalSalaryString = formatSalaryRange(rawSalaryInput, salaryInterval);
-
-      const { data, error } = await supabase.rpc(
-        "create_employer_job",
-        {
-          p_job: {
-            title: title.trim(),
-            description: description.trim(),
-            location: location.trim(),
-            job_type: position,
-            salary: finalSalaryString,
-            requirements: selectedRequirements.join(", "),
-            skills: selectedSkills.join(", "),
-          },
-          p_use_pay_per_post: usePayPerPost,
-        }
+      const finalSalaryString = formatSalaryRange(
+        rawSalaryInput,
+        salaryInterval
       );
+
+      const { data, error } = await supabase.rpc("create_employer_job", {
+        p_job: {
+          title: title.trim(),
+          description: description.trim(),
+          location: location.trim(),
+          job_type: position,
+          salary: finalSalaryString,
+          requirements: selectedRequirements.join(", "),
+          skills: selectedSkills.join(", "),
+        },
+        p_use_pay_per_post: usePayPerPost,
+      });
 
       if (error) throw error;
 
@@ -599,9 +825,7 @@ export default function EmployerJobsScreen() {
     reqInput.trim().length > 0
       ? SUGGESTED_REQUIREMENTS.filter(
           (r) =>
-            r
-              .toLowerCase()
-              .includes(reqInput.toLowerCase()) &&
+            r.toLowerCase().includes(reqInput.toLowerCase()) &&
             !selectedRequirements.includes(r)
         )
       : [];
@@ -610,23 +834,19 @@ export default function EmployerJobsScreen() {
     skillInput.trim().length > 0
       ? SUGGESTED_SKILLS.filter(
           (s) =>
-            s
-              .toLowerCase()
-              .includes(skillInput.toLowerCase()) &&
+            s.toLowerCase().includes(skillInput.toLowerCase()) &&
             !selectedSkills.includes(s)
         )
       : [];
 
   return (
-    <SafeAreaView style={styles.homeContainer}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: "#F6F7FB" }} edges={["top"]}>
       <TopNav />
 
       {/* Header Banner */}
       <View style={styles.employerHeader}>
-        <View>
-          <Text style={styles.employerHeaderTitle}>
-            My Job Postings
-          </Text>
+        <View style={{ flex: 1, marginRight: 10 }}>
+          <Text style={styles.employerHeaderTitle}>My Job Postings</Text>
           <Text style={styles.employerHeaderSubtitle}>
             Manage and review active vacancies
           </Text>
@@ -635,40 +855,54 @@ export default function EmployerJobsScreen() {
         <TouchableOpacity
           style={styles.employerPostBtn}
           onPress={handlePostJob}
+          activeOpacity={0.85}
         >
           <Ionicons name="add" size={18} color="#FFF" />
-          <Text style={styles.employerPostBtnText}>
-            Post Job
-          </Text>
+          <Text style={styles.employerPostBtnText}>Post Job</Text>
         </TouchableOpacity>
       </View>
 
-      {/* Search Bar */}
-      <View style={styles.jobsSearchWrapper}>
-        <View style={styles.homeSearchBox}>
-          <Ionicons
-            name="search-outline"
-            size={18}
-            color="#7381A2"
-          />
+      {/* Search My Job List Bar */}
+      <View
+        style={{
+          paddingHorizontal: 14,
+
+          paddingBottom: 12,
+          zIndex: 2,
+        }}
+      >
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            backgroundColor: "#FFFFFF",
+            borderRadius: 14,
+            borderWidth: 1,
+            borderColor: "#E2E8F0",
+            paddingHorizontal: 12,
+            height: 44,
+            gap: 6,
+          }}
+        >
+          <Ionicons name="search-outline" size={18} color="#7381A2" />
 
           <TextInput
-            style={styles.homeSearchInput}
-            placeholder="Search job title or company..."
+            style={{
+              flex: 1,
+              fontSize: 13,
+              color: "#111C4B",
+              paddingVertical: 0,
+            }}
+            placeholder="Search my job list..."
             placeholderTextColor="#7381A2"
             value={searchQuery}
             onChangeText={setSearchQuery}
+            returnKeyType="search"
           />
 
           {searchQuery.length > 0 && (
-            <TouchableOpacity
-              onPress={() => setSearchQuery("")}
-            >
-              <Ionicons
-                name="close-circle"
-                size={18}
-                color="#7381A2"
-              />
+            <TouchableOpacity onPress={() => setSearchQuery("")} hitSlop={8}>
+              <Ionicons name="close-circle" size={18} color="#7381A2" />
             </TouchableOpacity>
           )}
         </View>
@@ -676,99 +910,29 @@ export default function EmployerJobsScreen() {
 
       {/* Job List Feed */}
       <FlatList
+        style={{ flex: 1 }}
         data={filteredJobs}
         refreshing={loadingJobs}
         onRefresh={loadJobs}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.jobsListContent}
+        keyExtractor={(item) => String(item.id)}
+        contentContainerStyle={[styles.jobsListContent, { gap: 10, paddingBottom: 24 }]}
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
           <View style={styles.jobsEmptyState}>
-            <Ionicons
-              name="briefcase-outline"
-              size={48}
-              color="#CBD5E1"
-            />
-
+            <Ionicons name="briefcase-outline" size={48} color="#CBD5E1" />
             <Text style={styles.jobsEmptyText}>
-              No job postings found
+              {searchQuery.trim()
+                ? "No matching job postings found"
+                : "No job postings yet"}
             </Text>
           </View>
         }
-        renderItem={({ item }) => {
-          const isOpen = item.status === "open";
-
-          return (
-            <TouchableOpacity
-              style={styles.jobCardCard}
-              activeOpacity={0.9}
-              onPress={() =>
-                router.push(`/employerModal/jobList/${item.id}`)
-              }
-            >
-              <View style={styles.jobCardIconBox}>
-                <Text style={styles.jobCardInitialText}>
-                  {item.companyName[0]}
-                </Text>
-              </View>
-
-              <View style={styles.jobCardInfo}>
-                <View style={styles.jobCardTitleRow}>
-                  <Text
-                    style={styles.jobCardTitle}
-                    numberOfLines={1}
-                  >
-                    {item.title}
-                  </Text>
-
-                  <View
-                    style={[
-                      styles.jobStatusPill,
-                      isOpen
-                        ? styles.jobStatusPillOpen
-                        : styles.jobStatusPillClosed,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.jobStatusPillText,
-                        isOpen
-                          ? styles.jobStatusPillTextOpen
-                          : styles.jobStatusPillTextClosed,
-                      ]}
-                    >
-                      {item.status.toUpperCase()}
-                    </Text>
-                  </View>
-                </View>
-
-                <Text style={styles.jobCardCompany}>
-                  {item.companyName}
-                </Text>
-
-                <View style={styles.jobCardMeta}>
-                  <Text style={styles.jobCardTag}>
-                    {item.position}
-                  </Text>
-                  <Text style={styles.jobCardSalary}>
-                    {item.salary}
-                  </Text>
-                </View>
-
-                <View style={styles.jobCardApplicantsRow}>
-                  <Ionicons
-                    name="people-outline"
-                    size={13}
-                    color="#2623D3"
-                  />
-                  <Text style={styles.jobCardApplicantsText}>
-                    {item.applicantsCount} Applicants
-                  </Text>
-                </View>
-              </View>
-            </TouchableOpacity>
-          );
-        }}
+        renderItem={({ item }) => (
+          <EmployerJobCard
+            job={item}
+            onPress={() => router.push(`/employerModal/jobList/${item.id}`)}
+          />
+        )}
       />
 
       {/* Create Job Modal */}
@@ -776,13 +940,15 @@ export default function EmployerJobsScreen() {
         visible={modalVisible}
         animationType="slide"
         transparent={false}
+        presentationStyle="fullScreen"
+        onRequestClose={() => setModalVisible(false)}
       >
         <SafeAreaView
           style={styles.employerModalContainer}
-          edges={["top", "bottom", "left", "right"]}
+          edges={["bottom", "left", "right"]}
         >
           <View style={styles.employerModalTopBar}>
-            <View>
+            <View style={{ flex: 1, marginRight: 12 }}>
               <Text style={styles.employerModalHeading}>
                 Create Job Vacancy
               </Text>
@@ -794,428 +960,387 @@ export default function EmployerJobsScreen() {
             <TouchableOpacity
               onPress={() => setModalVisible(false)}
               style={styles.employerCloseModalBtn}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Close modal"
             >
-              <Ionicons
-                name="close"
-                size={20}
-                color="#111C4B"
-              />
+              <Ionicons name="close" size={22} color="#111C4B" />
             </TouchableOpacity>
           </View>
 
-          {/* Scrollable Form Content */}
           <ScrollView
             contentContainerStyle={styles.employerFormScrollContent}
             showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
           >
-            {/* Posting Allowance Information */}
-            <View style={styles.allowanceBox}>
-              <Text style={styles.allowanceTitle}>
-                Posting Allowance
+            {/* Section 1: Posting Allowance & Promotion */}
+            <View style={styles.employerSectionCard}>
+              <Text style={styles.employerSectionCardTitle}>
+                Publishing & Promotion
+              </Text>
+              <Text style={styles.employerSectionCardHint}>
+                Review your posting allowance and optional feed boost
               </Text>
 
-              {postingInfo.freeTrialAvailable ? (
-                <Text style={styles.allowanceTrialText}>
-                  Your first job post is FREE! Your one-time free trial will be used.
-                </Text>
-              ) : postingInfo.remaining > 0 ? (
-                <>
-                  <Text style={styles.allowancePlanText}>
-                    {postingInfo.plan} Plan
-                  </Text>
+              <View style={styles.allowanceBox}>
+                <Text style={styles.allowanceTitle}>Posting Allowance</Text>
 
-                  <Text style={styles.allowanceRemainingText}>
-                    {postingInfo.remaining} of {postingInfo.monthlyLimit} monthly posts remaining.
+                {postingInfo.freeTrialAvailable ? (
+                  <Text style={styles.allowanceTrialText}>
+                    Your first job post is FREE! Your one-time free trial will be
+                    used.
                   </Text>
-
-                  <Text style={styles.allowanceHintText}>
-                    This job will use one of your included monthly posts.
-                  </Text>
-                </>
-              ) : (
-                <>
-                  <Text style={styles.allowanceExhaustedText}>
-                    {postingInfo.plan
-                      ? `Your ${postingInfo.plan} monthly posting allowance has been used.`
-                      : "Your free trial has already been used and you do not have an active subscription."}
-                  </Text>
-
-                  <TouchableOpacity
-                    onPress={() =>
-                      setUsePayPerPost(!usePayPerPost)
-                    }
-                    style={styles.checkboxRow}
-                  >
-                    <Ionicons
-                      name={
-                        usePayPerPost
-                          ? "checkbox"
-                          : "square-outline"
-                      }
-                      size={22}
-                      color={
-                        usePayPerPost
-                          ? "#15803D"
-                          : "#64748B"
-                      }
-                    />
-
-                    <Text style={styles.checkboxLabel}>
-                      Use additional job post — ₱99
+                ) : postingInfo.remaining > 0 ? (
+                  <>
+                    <Text style={styles.allowancePlanText}>
+                      {postingInfo.plan} Plan
                     </Text>
-                  </TouchableOpacity>
 
-                  <Text style={styles.simulatedNote}>
+                    <Text style={styles.allowanceRemainingText}>
+                      {postingInfo.remaining} of {postingInfo.monthlyLimit}{" "}
+                      monthly posts remaining.
+                    </Text>
+
+                    <Text style={styles.allowanceHintText}>
+                      This job will use one of your included monthly posts.
+                    </Text>
+                  </>
+                ) : (
+                  <>
+                    <Text style={styles.allowanceExhaustedText}>
+                      {postingInfo.plan
+                        ? `Your ${postingInfo.plan} monthly posting allowance has been used.`
+                        : "Your free trial has already been used and you do not have an active subscription."}
+                    </Text>
+
+                    <TouchableOpacity
+                      onPress={() => setUsePayPerPost(!usePayPerPost)}
+                      style={styles.checkboxRow}
+                      activeOpacity={0.8}
+                    >
+                      <Ionicons
+                        name={usePayPerPost ? "checkbox" : "square-outline"}
+                        size={22}
+                        color={usePayPerPost ? "#2623D3" : "#64748B"}
+                      />
+
+                      <Text style={styles.checkboxLabel}>
+                        Use additional job post — ₱99
+                      </Text>
+                    </TouchableOpacity>
+
+                    <Text style={styles.simulatedNote}>
+                      This is a simulated transaction for the MVP demonstration.
+                    </Text>
+                  </>
+                )}
+              </View>
+
+              <View style={styles.featuredBox}>
+                <TouchableOpacity
+                  onPress={() => setUseFeatured(!useFeatured)}
+                  style={styles.checkboxRow}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons
+                    name={useFeatured ? "checkbox" : "square-outline"}
+                    size={22}
+                    color={useFeatured ? "#D97706" : "#64748B"}
+                  />
+
+                  <View style={styles.featuredContent}>
+                    <Text style={styles.featuredTitle}>
+                      Feature this job — ₱49
+                    </Text>
+
+                    <Text style={styles.featuredSubtitle}>
+                      Give your job priority placement in the Job Seeker feed.
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+
+                <View style={styles.featuredFooterBox}>
+                  <Text style={styles.featuredDescription}>
+                    Featured jobs display a Featured badge and receive priority
+                    placement for 30 days.
+                  </Text>
+
+                  <Text style={styles.featuredSimulatedNote}>
                     This is a simulated transaction for the MVP demonstration.
                   </Text>
-                </>
-              )}
-            </View>
-
-            {/* Featured Job Option */}
-            <View style={styles.featuredBox}>
-              <TouchableOpacity
-                onPress={() => setUseFeatured(!useFeatured)}
-                style={styles.checkboxRow}
-              >
-                <Ionicons
-                  name={
-                    useFeatured
-                      ? "checkbox"
-                      : "square-outline"
-                  }
-                  size={22}
-                  color={useFeatured ? "#D97706" : "#64748B"}
-                />
-
-                <View style={styles.featuredContent}>
-                  <Text style={styles.featuredTitle}>
-                    Feature this job — ₱49
-                  </Text>
-
-                  <Text style={styles.featuredSubtitle}>
-                    Give your job priority placement in the Job Seeker feed.
-                  </Text>
                 </View>
-              </TouchableOpacity>
-
-              <View style={styles.featuredFooterBox}>
-                <Text style={styles.featuredDescription}>
-                  Featured jobs display a Featured badge and receive priority placement for 30 days.
-                </Text>
-
-                <Text style={styles.featuredSimulatedNote}>
-                  This is a simulated transaction for the MVP demonstration.
-                </Text>
               </View>
             </View>
 
-            <Text style={styles.employerLabel}>
-              Job Title
-            </Text>
-            <TextInput
-              style={styles.employerInput}
-              placeholder="e.g. Senior Full Stack Developer"
-              placeholderTextColor="#94A3B8"
-              value={title}
-              onChangeText={setTitle}
-            />
-
-            <Text style={styles.employerLabel}>
-              Job Location
-            </Text>
-            <TextInput
-              style={styles.employerInput}
-              placeholder="e.g. Cagayan de Oro / Remote"
-              placeholderTextColor="#94A3B8"
-              value={location}
-              onChangeText={setLocation}
-            />
-
-            <Text style={styles.employerLabel}>
-              Employment Type
-            </Text>
-            <View style={styles.employerToggleRow}>
-              {[
-                "Full-Time",
-                "Part-Time",
-                "Contract",
-                "Internship",
-              ].map((type) => (
-                <TouchableOpacity
-                  key={type}
-                  style={[
-                    styles.employerToggleChip,
-                    position === type &&
-                      styles.employerToggleChipActive,
-                  ]}
-                  onPress={() => setPosition(type)}
-                >
-                  <Text
-                    style={[
-                      styles.employerToggleChipText,
-                      position === type &&
-                        styles.employerToggleChipTextActive,
-                    ]}
-                  >
-                    {type}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <Text style={styles.employerLabel}>
-              Salary Range (Automatic Formatting)
-            </Text>
-
-            <View style={styles.employerSalaryRow}>
-              <View style={styles.employerCurrencyBox}>
-                <Text style={styles.employerCurrencyText}>
-                  ₱
-                </Text>
-              </View>
-
-              <TextInput
-                style={[
-                  styles.employerInput,
-                  styles.employerSalaryInput,
-                ]}
-                placeholder="Min (e.g. 40k)"
-                placeholderTextColor="#94A3B8"
-                keyboardType="numeric"
-                value={salaryMin}
-                onChangeText={setSalaryMin}
-              />
-
-              <Text style={styles.salarySeparator}>
-                to
+            {/* Section 2: Role & Compensation */}
+            <View style={styles.employerSectionCard}>
+              <Text style={styles.employerSectionCardTitle}>Role Details</Text>
+              <Text style={styles.employerSectionCardHint}>
+                Core information candidates see on your job card
               </Text>
 
+              <Text
+                style={[styles.employerLabel, styles.employerLabelFirst]}
+              >
+                Job Title
+              </Text>
               <TextInput
-                style={[
-                  styles.employerInput,
-                  styles.employerSalaryInput,
-                ]}
-                placeholder="Max (e.g. 60k)"
+                style={styles.employerInput}
+                placeholder="e.g. Senior Full Stack Developer"
                 placeholderTextColor="#94A3B8"
-                keyboardType="numeric"
-                value={salaryMax}
-                onChangeText={setSalaryMax}
+                value={title}
+                onChangeText={setTitle}
               />
 
-              <TouchableOpacity
-                style={styles.employerIntervalBadge}
-                onPress={() =>
-                  setSalaryInterval(
-                    salaryInterval === "mo" ? "yr" : "mo"
+              <Text style={styles.employerLabel}>Job Location</Text>
+              <TextInput
+                style={styles.employerInput}
+                placeholder="e.g. Cagayan de Oro / Remote"
+                placeholderTextColor="#94A3B8"
+                value={location}
+                onChangeText={setLocation}
+              />
+
+              <Text style={styles.employerLabel}>Employment Type</Text>
+              <View style={styles.employerToggleRow}>
+                {["Full-Time", "Part-Time", "Contract", "Internship"].map(
+                  (type) => (
+                    <TouchableOpacity
+                      key={type}
+                      style={[
+                        styles.employerToggleChip,
+                        position === type && styles.employerToggleChipActive,
+                      ]}
+                      onPress={() => setPosition(type)}
+                      activeOpacity={0.85}
+                    >
+                      <Text
+                        style={[
+                          styles.employerToggleChipText,
+                          position === type &&
+                            styles.employerToggleChipTextActive,
+                        ]}
+                      >
+                        {type}
+                      </Text>
+                    </TouchableOpacity>
                   )
-                }
-              >
-                <Text style={styles.employerIntervalText}>
-                  /{salaryInterval}
-                </Text>
-              </TouchableOpacity>
-            </View>
+                )}
+              </View>
 
-            <Text style={styles.employerLabel}>
-              Job Description
-            </Text>
-            <TextInput
-              style={[
-                styles.employerInput,
-                styles.employerDescriptionInput,
-              ]}
-              multiline
-              placeholder="Describe core responsibilities and team context..."
-              placeholderTextColor="#94A3B8"
-              value={description}
-              onChangeText={setDescription}
-            />
+              <Text style={styles.employerLabel}>
+                Salary Range (Automatic Formatting)
+              </Text>
 
-            <Text style={styles.employerLabel}>
-              Requirements & Credentials
-            </Text>
+              <View style={styles.employerSalaryRow}>
+                <View style={styles.employerCurrencyBox}>
+                  <Text style={styles.employerCurrencyText}>₱</Text>
+                </View>
 
-            <View style={styles.employerSkillInputContainer}>
-              <TextInput
-                style={styles.employerTagTextInput}
-                placeholder="Type requirement & press enter..."
-                placeholderTextColor="#94A3B8"
-                value={reqInput}
-                onChangeText={setReqInput}
-                onSubmitEditing={() =>
-                  handleAddRequirement(reqInput)
-                }
-              />
-
-              <TouchableOpacity
-                onPress={() =>
-                  handleAddRequirement(reqInput)
-                }
-                style={styles.employerAddSkillBtn}
-              >
-                <Ionicons
-                  name="add"
-                  size={16}
-                  color="#FFF"
+                <TextInput
+                  style={[styles.employerInput, styles.employerSalaryInput]}
+                  placeholder="Min (e.g. 40k)"
+                  placeholderTextColor="#94A3B8"
+                  keyboardType="numeric"
+                  value={salaryMin}
+                  onChangeText={setSalaryMin}
                 />
-              </TouchableOpacity>
+
+                <Text style={styles.salarySeparator}>to</Text>
+
+                <TextInput
+                  style={[styles.employerInput, styles.employerSalaryInput]}
+                  placeholder="Max (e.g. 60k)"
+                  placeholderTextColor="#94A3B8"
+                  keyboardType="numeric"
+                  value={salaryMax}
+                  onChangeText={setSalaryMax}
+                />
+
+                <TouchableOpacity
+                  style={styles.employerIntervalBadge}
+                  onPress={() =>
+                    setSalaryInterval(salaryInterval === "mo" ? "yr" : "mo")
+                  }
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.employerIntervalText}>
+                    /{salaryInterval}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              <Text style={styles.employerLabel}>Job Description</Text>
+              <TextInput
+                style={[styles.employerInput, styles.employerDescriptionInput]}
+                multiline
+                placeholder="Describe core responsibilities and team context..."
+                placeholderTextColor="#94A3B8"
+                value={description}
+                onChangeText={setDescription}
+              />
             </View>
 
-            {matchingReqSuggestions.length > 0 && (
-              <View style={styles.employerSuggestionsDropdown}>
-                {matchingReqSuggestions.map(
-                  (suggestion) => (
+            {/* Section 3: Requirements & Skills */}
+            <View style={styles.employerSectionCard}>
+              <Text style={styles.employerSectionCardTitle}>
+                Qualifications & Skills
+              </Text>
+              <Text style={styles.employerSectionCardHint}>
+                Add credentials and key skills to help match applicants
+              </Text>
+
+              <Text
+                style={[styles.employerLabel, styles.employerLabelFirst]}
+              >
+                Requirements & Credentials
+              </Text>
+
+              <View style={styles.employerSkillInputContainer}>
+                <TextInput
+                  style={styles.employerTagTextInput}
+                  placeholder="Type requirement & press enter..."
+                  placeholderTextColor="#94A3B8"
+                  value={reqInput}
+                  onChangeText={setReqInput}
+                  onSubmitEditing={() => handleAddRequirement(reqInput)}
+                />
+
+                <TouchableOpacity
+                  onPress={() => handleAddRequirement(reqInput)}
+                  style={styles.employerAddSkillBtn}
+                  activeOpacity={0.85}
+                >
+                  <Ionicons name="add" size={16} color="#FFF" />
+                </TouchableOpacity>
+              </View>
+
+              {matchingReqSuggestions.length > 0 && (
+                <View style={styles.employerSuggestionsDropdown}>
+                  {matchingReqSuggestions.map((suggestion) => (
                     <TouchableOpacity
                       key={suggestion}
                       style={styles.employerSuggestionItem}
-                      onPress={() =>
-                        handleAddRequirement(suggestion)
-                      }
+                      onPress={() => handleAddRequirement(suggestion)}
+                      activeOpacity={0.8}
                     >
                       <Ionicons
                         name="checkmark-circle-outline"
-                        size={13}
-                        color="#0F172A"
+                        size={14}
+                        color="#2623D3"
                       />
-                      <Text
-                        style={styles.employerSuggestionText}
-                      >
+                      <Text style={styles.employerSuggestionText}>
                         {suggestion}
                       </Text>
                     </TouchableOpacity>
-                  )
-                )}
-              </View>
-            )}
+                  ))}
+                </View>
+              )}
 
-            {selectedRequirements.length > 0 && (
-              <View style={styles.employerPillsContainer}>
-                {selectedRequirements.map((req) => (
-                  <View
-                    key={req}
-                    style={[
-                      styles.employerSkillPill,
-                      styles.employerRequirementPill,
-                    ]}
-                  >
-                    <Ionicons
-                      name="checkmark-circle"
-                      size={12}
-                      color="#0F172A"
-                    />
-
-                    <Text
+              {selectedRequirements.length > 0 && (
+                <View style={styles.employerPillsContainer}>
+                  {selectedRequirements.map((req) => (
+                    <View
+                      key={req}
                       style={[
-                        styles.employerSkillPillText,
-                        styles.employerRequirementPillText,
+                        styles.employerSkillPill,
+                        styles.employerRequirementPill,
                       ]}
                     >
-                      {req}
-                    </Text>
-
-                    <TouchableOpacity
-                      onPress={() =>
-                        handleRemoveRequirement(req)
-                      }
-                    >
                       <Ionicons
-                        name="close-circle"
-                        size={14}
-                        color="#0F172A"
+                        name="checkmark-circle"
+                        size={13}
+                        color="#111C4B"
                       />
-                    </TouchableOpacity>
-                  </View>
-                ))}
-              </View>
-            )}
 
-            <Text
-              style={[
-                styles.employerLabel,
-                styles.employerLabelSpaced,
-              ]}
-            >
-              Key Skill Requirements
-            </Text>
+                      <Text
+                        style={[
+                          styles.employerSkillPillText,
+                          styles.employerRequirementPillText,
+                        ]}
+                      >
+                        {req}
+                      </Text>
 
-            <View style={styles.employerSkillInputContainer}>
-              <TextInput
-                style={styles.employerTagTextInput}
-                placeholder="Type skill & press enter..."
-                placeholderTextColor="#94A3B8"
-                value={skillInput}
-                onChangeText={setSkillInput}
-                onSubmitEditing={() =>
-                  handleAddSkill(skillInput)
-                }
-              />
+                      <TouchableOpacity
+                        onPress={() => handleRemoveRequirement(req)}
+                        hitSlop={6}
+                      >
+                        <Ionicons
+                          name="close-circle"
+                          size={15}
+                          color="#64748B"
+                        />
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </View>
+              )}
 
-              <TouchableOpacity
-                onPress={() => handleAddSkill(skillInput)}
-                style={styles.employerAddSkillBtn}
+              <Text
+                style={[styles.employerLabel, styles.employerLabelSpaced]}
               >
-                <Ionicons
-                  name="add"
-                  size={16}
-                  color="#FFF"
-                />
-              </TouchableOpacity>
-            </View>
+                Key Skill Requirements
+              </Text>
 
-            {matchingSkillSuggestions.length > 0 && (
-              <View style={styles.employerSuggestionsDropdown}>
-                {matchingSkillSuggestions.map(
-                  (suggestion) => (
+              <View style={styles.employerSkillInputContainer}>
+                <TextInput
+                  style={styles.employerTagTextInput}
+                  placeholder="Type skill & press enter..."
+                  placeholderTextColor="#94A3B8"
+                  value={skillInput}
+                  onChangeText={setSkillInput}
+                  onSubmitEditing={() => handleAddSkill(skillInput)}
+                />
+
+                <TouchableOpacity
+                  onPress={() => handleAddSkill(skillInput)}
+                  style={styles.employerAddSkillBtn}
+                  activeOpacity={0.85}
+                >
+                  <Ionicons name="add" size={16} color="#FFF" />
+                </TouchableOpacity>
+              </View>
+
+              {matchingSkillSuggestions.length > 0 && (
+                <View style={styles.employerSuggestionsDropdown}>
+                  {matchingSkillSuggestions.map((suggestion) => (
                     <TouchableOpacity
                       key={suggestion}
                       style={styles.employerSuggestionItem}
-                      onPress={() =>
-                        handleAddSkill(suggestion)
-                      }
+                      onPress={() => handleAddSkill(suggestion)}
+                      activeOpacity={0.8}
                     >
-                      <Ionicons
-                        name="sparkles"
-                        size={12}
-                        color="#2623D3"
-                      />
-                      <Text
-                        style={styles.employerSuggestionText}
-                      >
+                      <Ionicons name="sparkles" size={13} color="#2623D3" />
+                      <Text style={styles.employerSuggestionText}>
                         {suggestion}
                       </Text>
                     </TouchableOpacity>
-                  )
-                )}
-              </View>
-            )}
+                  ))}
+                </View>
+              )}
 
-            {selectedSkills.length > 0 && (
-              <View style={styles.employerPillsContainer}>
-                {selectedSkills.map((skill) => (
-                  <View
-                    key={skill}
-                    style={styles.employerSkillPill}
-                  >
-                    <Text style={styles.employerSkillPillText}>
-                      {skill}
-                    </Text>
+              {selectedSkills.length > 0 && (
+                <View style={styles.employerPillsContainer}>
+                  {selectedSkills.map((skill) => (
+                    <View key={skill} style={styles.employerSkillPill}>
+                      <Text style={styles.employerSkillPillText}>{skill}</Text>
 
-                    <TouchableOpacity
-                      onPress={() =>
-                        handleRemoveSkill(skill)
-                      }
-                    >
-                      <Ionicons
-                        name="close-circle"
-                        size={14}
-                        color="#2623D3"
-                      />
-                    </TouchableOpacity>
-                  </View>
-                ))}
-              </View>
-            )}
+                      <TouchableOpacity
+                        onPress={() => handleRemoveSkill(skill)}
+                        hitSlop={6}
+                      >
+                        <Ionicons
+                          name="close-circle"
+                          size={15}
+                          color="#2623D3"
+                        />
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </View>
+              )}
+            </View>
           </ScrollView>
 
           {/* Sticky Bottom Action Footer */}

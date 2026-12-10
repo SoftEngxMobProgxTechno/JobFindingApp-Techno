@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
@@ -58,6 +58,35 @@ function getInitials(name, fallback = "CO") {
   return initials || fallback;
 }
 
+function getVerificationStatusStyle(status) {
+  switch ((status || "Not Submitted").toLowerCase()) {
+    case "verified":
+      return {
+        backgroundColor: "#DCFCE7",
+        color: "#15803D",
+        icon: "checkmark-circle",
+      };
+    case "pending":
+      return {
+        backgroundColor: "#FEF3C7",
+        color: "#B45309",
+        icon: "time",
+      };
+    case "rejected":
+      return {
+        backgroundColor: "#FEE2E2",
+        color: "#B91C1C",
+        icon: "close-circle",
+      };
+    default:
+      return {
+        backgroundColor: "#F1F5F9",
+        color: "#64748B",
+        icon: "information-circle",
+      };
+  }
+}
+
 const ACTIVITY_FILTERS = [
   { label: "7 Days", value: "7" },
   { label: "30 Days", value: "30" },
@@ -100,7 +129,10 @@ const APPLICATION_STATUSES = [
 export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [employerName, setEmployerName] = useState("Employer");
   const [companyName, setCompanyName] = useState("My Company");
+  const [verificationStatus, setVerificationStatus] =
+    useState("Not Submitted");
   const [avatarUrl, setAvatarUrl] = useState(null);
   const [activityFilter, setActivityFilter] = useState("7");
   const [jobs, setJobs] = useState([]);
@@ -126,20 +158,19 @@ export default function Dashboard() {
 
       const { data: profileData, error: profileError } = await supabase
         .from("profiles")
-        .select("avatar_url")
+        .select("name, avatar_url")
         .eq("id", user.id)
         .maybeSingle();
 
       if (profileError) throw profileError;
 
+      setEmployerName(profileData?.name || "Employer");
       setAvatarUrl(profileData?.avatar_url || null);
 
-      // Kuhaon ang verified company name.
       const { data: company, error: companyError } = await supabase
         .from("employer_verifications")
-        .select("company_name")
+        .select("company_name, status")
         .eq("employer_id", user.id)
-        .eq("status", "Verified")
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
@@ -147,8 +178,8 @@ export default function Dashboard() {
       if (companyError) throw companyError;
 
       setCompanyName(company?.company_name || "My Company");
+      setVerificationStatus(company?.status || "Not Submitted");
 
-      // Kuhaon ang tanan postings sa employer.
       const { data: jobsData, error: jobsError } = await supabase
         .from("jobLists")
         .select("id, title, status, is_archived, created_at")
@@ -162,7 +193,6 @@ export default function Dashboard() {
       let allApplications = [];
 
       if (jobIds.length > 0) {
-        // Kuhaon ang applications sa tanan postings.
         const { data, error } = await supabase
           .from("applications")
           .select("id, job_id, full_name, status, created_at")
@@ -177,7 +207,6 @@ export default function Dashboard() {
       setJobs(allJobs);
       setApplications(allApplications);
 
-      // Ipakita ang five most recent applications.
       const recent = allApplications.slice(0, 5).map((item) => {
         const job = allJobs.find((entry) => entry.id === item.job_id);
 
@@ -200,7 +229,6 @@ export default function Dashboard() {
     }
   };
 
-  // Refresh dashboard when returning to this screen.
   useFocusEffect(
     useCallback(() => {
       loadDashboard();
@@ -209,25 +237,19 @@ export default function Dashboard() {
 
   const activeJobs = jobs.filter((job) => !job.is_archived);
 
-  // Application status counts.
   const applicationSubmitted = applications.filter(
     (item) => item.status === "Application Submitted"
   ).length;
-
   const underReview = applications.filter(
     (item) => item.status === "Under Review"
   ).length;
-
   const interviewStage = applications.filter(
     (item) => item.status === "Interview Stage"
   ).length;
-
   const awaitingDecision = applications.filter(
     (item) => item.status === "Awaiting Final Decision"
   ).length;
-
   const hired = applications.filter((item) => item.status === "Hired").length;
-
   const notSelected = applications.filter(
     (item) => item.status === "Not Selected"
   ).length;
@@ -251,7 +273,6 @@ export default function Dashboard() {
     (job) => job.status?.toLowerCase() === "closed"
   ).length;
 
-  // Rank postings according to their applicant count.
   const postingPerformance = useMemo(() => {
     return activeJobs
       .map((job) => {
@@ -278,7 +299,6 @@ export default function Dashboard() {
       .slice(0, 5);
   }, [activeJobs, applications]);
 
-  // Prepare application activity chart.
   const activityData = useMemo(() => {
     const now = new Date();
 
@@ -295,12 +315,8 @@ export default function Dashboard() {
           key: `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`,
           label:
             activityFilter === "7"
-              ? date.toLocaleDateString("en-PH", {
-                  weekday: "short",
-                })
-              : date.toLocaleDateString("en-PH", {
-                  day: "numeric",
-                }),
+              ? date.toLocaleDateString("en-PH", { weekday: "short" })
+              : date.toLocaleDateString("en-PH", { day: "numeric" }),
           count: 0,
         };
       });
@@ -309,24 +325,19 @@ export default function Dashboard() {
 
       applications.forEach((item) => {
         const date = new Date(item.created_at);
-
         if (Number.isNaN(date.getTime())) return;
 
         const key = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
         const bucket = bucketMap.get(key);
-
         if (bucket) bucket.count += 1;
       });
 
       return buckets;
     }
 
-    // All-time view is grouped by month.
     const firstDate = applications.reduce((earliest, item) => {
       const date = new Date(item.created_at);
-
       if (Number.isNaN(date.getTime())) return earliest;
-
       return !earliest || date < earliest ? date : earliest;
     }, null);
 
@@ -334,16 +345,13 @@ export default function Dashboard() {
       return [
         {
           key: "empty",
-          label: now.toLocaleDateString("en-PH", {
-            month: "short",
-          }),
+          label: now.toLocaleDateString("en-PH", { month: "short" }),
           count: 0,
         },
       ];
     }
 
     const start = new Date(firstDate.getFullYear(), firstDate.getMonth(), 1);
-
     const monthCount =
       (now.getFullYear() - start.getFullYear()) * 12 +
       now.getMonth() -
@@ -355,9 +363,7 @@ export default function Dashboard() {
 
       return {
         key: `${date.getFullYear()}-${date.getMonth()}`,
-        label: date.toLocaleDateString("en-PH", {
-          month: "short",
-        }),
+        label: date.toLocaleDateString("en-PH", { month: "short" }),
         count: 0,
       };
     });
@@ -366,21 +372,16 @@ export default function Dashboard() {
 
     applications.forEach((item) => {
       const date = new Date(item.created_at);
-
       if (Number.isNaN(date.getTime())) return;
 
       const bucket = bucketMap.get(`${date.getFullYear()}-${date.getMonth()}`);
-
       if (bucket) bucket.count += 1;
     });
 
     return buckets.slice(-6);
   }, [applications, activityFilter]);
 
-  const maxActivity = Math.max(
-    ...activityData.map((item) => item.count),
-    1
-  );
+  const maxActivity = Math.max(...activityData.map((item) => item.count), 1);
 
   const getStatusColor = (status) => {
     switch (status) {
@@ -420,6 +421,7 @@ export default function Dashboard() {
     }
   };
 
+  const verificationStyle = getVerificationStatusStyle(verificationStatus);
   const reputationDetails = getReputationDetails(reputation?.score);
   const numericScore =
     reputation?.score !== null &&
@@ -466,9 +468,39 @@ export default function Dashboard() {
               </Text>
             </View>
           )}
-          <Text style={styles.dashCompanyHeaderName} numberOfLines={1}>
-            {companyName}
-          </Text>
+
+          <View style={styles.dashCompanyHeaderTextWrap}>
+            <View style={styles.dashCompanyTitleRow}>
+              <Text style={styles.dashCompanyHeaderName} numberOfLines={1}>
+                {companyName}
+              </Text>
+
+              <View
+                style={[
+                  styles.empStatusBadge,
+                  { backgroundColor: verificationStyle.backgroundColor },
+                ]}
+              >
+                <Ionicons
+                  name={verificationStyle.icon}
+                  size={13}
+                  color={verificationStyle.color}
+                />
+                <Text
+                  style={[
+                    styles.empStatusBadgeText,
+                    { color: verificationStyle.color },
+                  ]}
+                >
+                  {verificationStatus}
+                </Text>
+              </View>
+            </View>
+
+            <Text style={styles.dashCompanySubtitle} numberOfLines={1}>
+              {employerName}
+            </Text>
+          </View>
         </View>
 
         {loading ? (
@@ -482,11 +514,12 @@ export default function Dashboard() {
             <View style={styles.dashReputationCard}>
               <View style={styles.reputationHeader}>
                 <View style={styles.performanceTitleWrap}>
-                  <Text style={styles.reputationTitle}>Employer Reputation</Text>
+                  <Text style={styles.reputationTitle}>Reputation</Text>
                   <Text style={styles.reputationSubtitle}>
-                    Your accountability and hiring reliability
+                    Responsiveness to job applicants and candidates
                   </Text>
                 </View>
+                
               </View>
 
               <View
@@ -495,9 +528,9 @@ export default function Dashboard() {
                   { backgroundColor: tierBg, borderWidth: 0 },
                 ]}
               >
-                <Ionicons
-                  name="shield-checkmark"
-                  size={18}
+                <MaterialCommunityIcons
+                  name="shield-check"
+                  size={24}
                   color={tierColor}
                 />
 
@@ -508,11 +541,24 @@ export default function Dashboard() {
                   {tierText}
                 </Text>
 
-                <Text
-                  style={[styles.dashReputationPillScore, { color: tierColor }]}
-                >
-                  {numericScore !== null ? `${numericScore}/100` : "--/100"}
-                </Text>
+                <View style={styles.dashReputationScoreInline}>
+                  <Text
+                    style={[
+                      styles.dashReputationPillScore,
+                      { color: tierColor },
+                    ]}
+                  >
+                    {numericScore !== null ? numericScore : "--"}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.dashReputationScoreMax,
+                      { color: tierColor },
+                    ]}
+                  >
+                    /100
+                  </Text>
+                </View>
               </View>
             </View>
 
@@ -979,6 +1025,7 @@ function OverviewRow({ label, value, icon, color }) {
     </View>
   );
 }
+
 // Application status legend
 function StatusLegend({ label, value, color }) {
   return (
@@ -989,6 +1036,7 @@ function StatusLegend({ label, value, color }) {
     </View>
   );
 }
+
 // Empty state for analytics
 function EmptyMessage({ message }) {
   return (
