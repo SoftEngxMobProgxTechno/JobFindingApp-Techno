@@ -22,6 +22,35 @@ import { useApplications } from "../../../context/ApplicationsContext";
 import { useAuth } from "../../../context/AuthContext";
 import { supabase } from "../../../lib/supabase";
 
+async function decryptValues(values) {
+  const unique = Array.from(
+    new Set(
+      (values || []).filter(
+        (v) => typeof v === "string" && v.trim().length > 0 && v.startsWith("v1:")
+      )
+    )
+  );
+
+  if (unique.length === 0) return new Map();
+
+  const { data, error } = await supabase.rpc("decrypt_texts", {
+    p_values: unique,
+  });
+
+  if (error || !Array.isArray(data)) return new Map();
+
+  const map = new Map();
+  unique.forEach((cipher, index) => {
+    map.set(cipher, data[index] ?? cipher);
+  });
+  return map;
+}
+
+function resolveDecrypted(value, map) {
+  if (!value) return value;
+  return map.get(value) ?? value;
+}
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const MAX_FILES = 10;
@@ -96,8 +125,21 @@ export default function ApplyForJob() {
 
       if (error) {
         setJob(null);
+      } else if (data) {
+        const decryptedMap = await decryptValues([data.profiles?.name]);
+        if (!active) return;
+
+        setJob({
+          ...data,
+          profiles: data.profiles
+            ? {
+                ...data.profiles,
+                name: resolveDecrypted(data.profiles.name, decryptedMap),
+              }
+            : null,
+        });
       } else {
-        setJob(data);
+        setJob(null);
       }
 
       setLoadingJob(false);

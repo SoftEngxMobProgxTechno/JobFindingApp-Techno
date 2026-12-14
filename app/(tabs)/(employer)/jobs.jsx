@@ -18,6 +18,35 @@ import { TopNav } from "../../../components/Navigations";
 import styles from "../../../components/stylesEmployer";
 import { supabase } from "../../../lib/supabase";
 
+async function decryptValues(values) {
+  const unique = Array.from(
+    new Set(
+      (values || []).filter(
+        (v) => typeof v === "string" && v.trim().length > 0 && v.startsWith("v1:")
+      )
+    )
+  );
+
+  if (unique.length === 0) return new Map();
+
+  const { data, error } = await supabase.rpc("decrypt_texts", {
+    p_values: unique,
+  });
+
+  if (error || !Array.isArray(data)) return new Map();
+
+  const map = new Map();
+  unique.forEach((cipher, index) => {
+    map.set(cipher, data[index] ?? cipher);
+  });
+  return map;
+}
+
+function resolveDecrypted(value, map) {
+  if (!value) return value;
+  return map.get(value) ?? value;
+}
+
 const SUGGESTED_SKILLS = [
   "React Native",
   "React.js",
@@ -591,6 +620,11 @@ export default function EmployerJobsScreen() {
 
       if (verificationError) throw verificationError;
 
+      const decryptedMap = await decryptValues([verification?.company_name]);
+      const resolvedCompanyName =
+        resolveDecrypted(verification?.company_name, decryptedMap) ||
+        "My Company";
+
       const jobList = data || [];
       const jobIds = jobList.map((job) => job.id);
 
@@ -618,7 +652,7 @@ export default function EmployerJobsScreen() {
         jobList.map((job) => ({
           ...job,
           position: job.job_type,
-          companyName: verification?.company_name || "My Company",
+          companyName: resolvedCompanyName,
           avatar_url: profileRow?.avatar_url || null,
           applicantsCount: applicantCounts[job.id] || 0,
           skillRequirements: job.skills || "",

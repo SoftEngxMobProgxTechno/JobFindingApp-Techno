@@ -21,6 +21,35 @@ import {
 } from "../../../lib/employer/reputation";
 import { supabase } from "../../../lib/supabase";
 
+async function decryptValues(values) {
+  const unique = Array.from(
+    new Set(
+      (values || []).filter(
+        (v) => typeof v === "string" && v.trim().length > 0 && v.startsWith("v1:")
+      )
+    )
+  );
+
+  if (unique.length === 0) return new Map();
+
+  const { data, error } = await supabase.rpc("decrypt_texts", {
+    p_values: unique,
+  });
+
+  if (error || !Array.isArray(data)) return new Map();
+
+  const map = new Map();
+  unique.forEach((cipher, index) => {
+    map.set(cipher, data[index] ?? cipher);
+  });
+  return map;
+}
+
+function resolveDecrypted(value, map) {
+  if (!value) return value;
+  return map.get(value) ?? value;
+}
+
 function getReputationDetails(score) {
   if (
     score === null ||
@@ -164,9 +193,6 @@ export default function Dashboard() {
 
       if (profileError) throw profileError;
 
-      setEmployerName(profileData?.name || "Employer");
-      setAvatarUrl(profileData?.avatar_url || null);
-
       const { data: company, error: companyError } = await supabase
         .from("employer_verifications")
         .select("company_name, status")
@@ -176,9 +202,6 @@ export default function Dashboard() {
         .maybeSingle();
 
       if (companyError) throw companyError;
-
-      setCompanyName(company?.company_name || "My Company");
-      setVerificationStatus(company?.status || "Not Submitted");
 
       const { data: jobsData, error: jobsError } = await supabase
         .from("jobLists")
@@ -204,15 +227,33 @@ export default function Dashboard() {
         allApplications = data || [];
       }
 
+      const recentSlice = allApplications.slice(0, 5);
+      const decryptedMap = await decryptValues([
+        profileData?.name,
+        company?.company_name,
+        ...recentSlice.map((item) => item.full_name),
+      ]);
+
+      const resolvedEmployerName =
+        resolveDecrypted(profileData?.name, decryptedMap) || "Employer";
+      const resolvedCompanyName =
+        resolveDecrypted(company?.company_name, decryptedMap) || "My Company";
+
+      setEmployerName(resolvedEmployerName);
+      setAvatarUrl(profileData?.avatar_url || null);
+      setCompanyName(resolvedCompanyName);
+      setVerificationStatus(company?.status || "Not Submitted");
+
       setJobs(allJobs);
       setApplications(allApplications);
 
-      const recent = allApplications.slice(0, 5).map((item) => {
+      const recent = recentSlice.map((item) => {
         const job = allJobs.find((entry) => entry.id === item.job_id);
+        const decryptedApplicant = resolveDecrypted(item.full_name, decryptedMap);
 
         return {
           ...item,
-          applicantName: item.full_name || "Applicant",
+          applicantName: decryptedApplicant || "Applicant",
           jobTitle: job?.title || "Job unavailable",
         };
       });

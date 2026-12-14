@@ -27,6 +27,35 @@ const FILTERS = [
   "Not Selected",
 ];
 
+async function decryptValues(values) {
+  const unique = Array.from(
+    new Set(
+      (values || []).filter(
+        (v) => typeof v === "string" && v.trim().length > 0 && v.startsWith("v1:")
+      )
+    )
+  );
+
+  if (unique.length === 0) return new Map();
+
+  const { data, error } = await supabase.rpc("decrypt_texts", {
+    p_values: unique,
+  });
+
+  if (error || !Array.isArray(data)) return new Map();
+
+  const map = new Map();
+  unique.forEach((cipher, index) => {
+    map.set(cipher, data[index] ?? cipher);
+  });
+  return map;
+}
+
+function resolveDecrypted(value, map) {
+  if (!value) return value;
+  return map.get(value) ?? value;
+}
+
 export default function EmployerApplicantsScreen() {
   const { currentUser } = useAuth();
 
@@ -92,17 +121,25 @@ export default function EmployerApplicantsScreen() {
 
           if (error) throw error;
 
-          const mapped = (data || []).map((item) => {
+          const rawApps = data || [];
+          const decryptedMap = await decryptValues(
+            rawApps.flatMap((item) => [item.full_name, item.email])
+          );
+
+          const mapped = rawApps.map((item) => {
             const job = jobList.find(
               (job) => job.id === item.job_id
             );
+
+            const decryptedName = resolveDecrypted(item.full_name, decryptedMap);
+            const decryptedEmail = resolveDecrypted(item.email, decryptedMap);
 
             return {
               id: item.id,
               jobId: item.job_id,
               applicantID: item.applicant_id || "",
-              applicantName: item.full_name || "Unknown Applicant",
-              email: item.email || "",
+              applicantName: decryptedName || "Unknown Applicant",
+              email: decryptedEmail || "",
               application_message: item.note || "",
               attachmentPaths: item.attachment_paths || [],
               status: item.status || "Application Submitted",
