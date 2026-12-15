@@ -1,8 +1,8 @@
 
 
 export function validatePassword(password) {
-  if (!password || password.length < 8) {
-    return "Password must be at least 8 characters.";
+  if (!password || password.length < 12) {
+    return "Password must be at least 12 characters.";
   }
 
   if (/\s/.test(password)) {
