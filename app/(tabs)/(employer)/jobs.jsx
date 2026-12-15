@@ -146,7 +146,7 @@ function EmployerJobCard({ job, onPress }) {
           {
             position: "absolute",
             top: 0,
-            right: 0,
+            right: -1,
             zIndex: 3,
             borderTopRightRadius: 17,
             borderBottomLeftRadius: 12,

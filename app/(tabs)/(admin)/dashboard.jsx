@@ -1,7 +1,6 @@
-
 import { Feather } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   ScrollView,
@@ -15,6 +14,46 @@ import { TopNav } from "../../../components/Navigations";
 import adminStyles from "../../../components/adminStyles";
 import { useAuth } from "../../../context/AuthContext";
 import { supabase } from "../../../lib/supabase";
+
+async function decryptValues(values) {
+  const unique = Array.from(
+    new Set(
+      (values || []).filter(
+        (v) =>
+          typeof v === "string" &&
+          v.trim().length > 0 &&
+          v.startsWith("v1:")
+      )
+    )
+  );
+
+  if (unique.length === 0) return new Map();
+
+  const { data, error } = await supabase.rpc("decrypt_texts", {
+    p_values: unique,
+  });
+
+  if (error) {
+    console.error("AdminDashboard decrypt_texts failed:", error);
+    return new Map();
+  }
+
+  if (!Array.isArray(data)) {
+    console.warn("AdminDashboard decrypt_texts returned non-array:", data);
+    return new Map();
+  }
+
+  const map = new Map();
+  unique.forEach((cipher, index) => {
+    map.set(cipher, data[index] ?? cipher);
+  });
+  return map;
+}
+
+function resolveDecrypted(value, map) {
+  if (!value) return value;
+  return map.get(value) ?? value;
+}
 
 function Stat({ icon, value, label, tint }) {
   return (
@@ -38,8 +77,34 @@ export default function AdminDashboard() {
     verified: 0,
     rejected: 0,
   });
+  const [displayName, setDisplayName] = useState("");
+  const [displayEmail, setDisplayEmail] = useState("");
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    const syncIdentity = async () => {
+      const rawName = currentUser?.name || "";
+      const rawEmail = currentUser?.email || "";
+
+      const decryptedMap = await decryptValues([rawName, rawEmail]);
+      if (!active) return;
+
+      const resolvedName = resolveDecrypted(rawName, decryptedMap) || "";
+      const resolvedEmail = resolveDecrypted(rawEmail, decryptedMap) || "";
+
+      setDisplayName(resolvedName);
+      setDisplayEmail(resolvedEmail);
+    };
+
+    syncIdentity();
+
+    return () => {
+      active = false;
+    };
+  }, [currentUser?.name, currentUser?.email]);
 
   const loadStats = async () => {
     setLoading(true);
@@ -101,7 +166,13 @@ export default function AdminDashboard() {
     }, [currentUser?.id])
   );
 
-  const firstName = currentUser?.name?.split(" ")[0] || "Admin";
+  const safeName =
+    displayName && !displayName.startsWith("v1:") ? displayName.trim() : "";
+  const firstName = safeName ? safeName.split(/\s+/)[0] : "Admin";
+  const safeEmail =
+    displayEmail && !displayEmail.startsWith("v1:")
+      ? displayEmail.trim()
+      : "";
 
   return (
     <SafeAreaView style={adminStyles.container} edges={["top"]}>
@@ -113,7 +184,9 @@ export default function AdminDashboard() {
         <View>
           <Text style={adminStyles.title}>Welcome, {firstName}</Text>
           <Text style={adminStyles.subtitle}>
-            Administrator dashboard · {currentUser?.email}
+            {safeEmail
+              ? `Administrator dashboard · ${safeEmail}`
+              : "Administrator dashboard"}
           </Text>
         </View>
 

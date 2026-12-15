@@ -28,7 +28,10 @@ async function decryptValues(values) {
   const unique = Array.from(
     new Set(
       (values || []).filter(
-        (v) => typeof v === "string" && v.trim().length > 0 && v.startsWith("v1:")
+        (v) =>
+          typeof v === "string" &&
+          v.trim().length > 0 &&
+          v.startsWith("v1:")
       )
     )
   );
@@ -82,22 +85,57 @@ function Field({
   placeholder,
   keyboardType,
   secureTextEntry,
+  toggleSecureEntry,
 }) {
   return (
     <View style={styles.profileFieldGroup}>
       <Text style={styles.profileFieldLabel}>{label}</Text>
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder || label}
-        placeholderTextColor="#9299AB"
-        keyboardType={keyboardType || "default"}
-        secureTextEntry={secureTextEntry}
-        autoCapitalize={
-          keyboardType === "email-address" ? "none" : "sentences"
+      <View
+        style={
+          toggleSecureEntry
+            ? {
+                flexDirection: "row",
+                alignItems: "center",
+              }
+            : undefined
         }
-        style={styles.profileInput}
-      />
+      >
+        <TextInput
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={placeholder || label}
+          placeholderTextColor="#9299AB"
+          keyboardType={keyboardType || "default"}
+          secureTextEntry={secureTextEntry}
+          autoCapitalize={
+            keyboardType === "email-address" ? "none" : "sentences"
+          }
+          style={[
+            styles.profileInput,
+            toggleSecureEntry && { flex: 1, paddingRight: 42 },
+          ]}
+        />
+
+        {toggleSecureEntry && (
+          <TouchableOpacity
+            onPress={toggleSecureEntry}
+            accessibilityLabel={
+              secureTextEntry ? `Show ${label}` : `Hide ${label}`
+            }
+            style={{
+              position: "absolute",
+              right: 12,
+              padding: 4,
+            }}
+          >
+            <Feather
+              name={secureTextEntry ? "eye-off" : "eye"}
+              size={18}
+              color="#67759A"
+            />
+          </TouchableOpacity>
+        )}
+      </View>
     </View>
   );
 }
@@ -122,6 +160,9 @@ export default function EmployerProfile() {
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showOldPassword, setShowOldPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [billingInfo, setBillingInfo] = useState({
     freeTrialUsed: false,
@@ -165,13 +206,9 @@ export default function EmployerProfile() {
         month: "2-digit",
       }).formatToParts(new Date());
 
-      const year = dateParts.find(
-        (part) => part.type === "year"
-      ).value;
+      const year = dateParts.find((part) => part.type === "year").value;
 
-      const month = dateParts.find(
-        (part) => part.type === "month"
-      ).value;
+      const month = dateParts.find((part) => part.type === "month").value;
 
       const monthStart = `${year}-${month}-01`;
 
@@ -186,10 +223,7 @@ export default function EmployerProfile() {
 
       postsUsed = usage?.posts_used || 0;
 
-      remaining = Math.max(
-        0,
-        subscription.monthly_post_limit - postsUsed
-      );
+      remaining = Math.max(0, subscription.monthly_post_limit - postsUsed);
     }
 
     return {
@@ -227,24 +261,25 @@ export default function EmployerProfile() {
 
           if (profileError) throw profileError;
 
-          const {
-            data: verificationData,
-            error: verificationError,
-          } = await supabase
-            .from("employer_verifications")
-            .select(`
-              company_name,
-              branch,
-              company_location,
-              status,
-              created_at
-            `)
-            .eq("employer_id", user.id)
-            .order("created_at", { ascending: false })
-            .limit(1)
-            .maybeSingle();
+          const { data: verificationData, error: verificationError } =
+            await supabase
+              .from("employer_verifications")
+              .select(`
+                company_name,
+                branch,
+                company_location,
+                status,
+                created_at
+              `)
+              .eq("employer_id", user.id)
+              .order("created_at", { ascending: false })
+              .limit(1)
+              .maybeSingle();
 
-          if (verificationError && verificationError.code !== "PGRST116") {
+          if (
+            verificationError &&
+            verificationError.code !== "PGRST116"
+          ) {
             throw verificationError;
           }
 
@@ -350,16 +385,16 @@ export default function EmployerProfile() {
       Alert.alert("Name required", "Please enter your full name.");
       return;
     }
-  
+
     const cleanEmail = draft.email?.trim().toLowerCase() || "";
     if (!/^\S+@\S+\.\S+$/.test(cleanEmail)) {
       Alert.alert("Invalid email", "Please enter a valid email.");
       return;
     }
-  
+
     try {
       const userId = currentUser?.id;
-  
+
       if (userId) {
         const { error: profileError } = await supabase
           .from("profiles")
@@ -368,45 +403,33 @@ export default function EmployerProfile() {
             email: cleanEmail,
           })
           .eq("id", userId);
-  
+
         if (profileError) throw profileError;
-  
-        const { error: seekerError } = await supabase
-          .from("jobSeeker")
-          .upsert(
-            {
-              jobseeker_id: userId,
-              phone_number: (draft.phone || "").trim(),
-              address: (draft.location || "").trim(),
-              skills: skills,
-            },
-            { onConflict: "jobseeker_id" }
-          );
-  
-        if (seekerError) throw seekerError;
       }
-  
+
       await updateCurrentUser({
         name: draft.name.trim(),
         email: cleanEmail,
-        phone: (draft.phone || "").trim(),
-        location: (draft.location || "").trim(),
       });
-  
-      setDisplayName(draft.name.trim());
-      setDisplayEmail(cleanEmail);
-  
-      setJobSeekerData((prev) => ({
+
+      setProfile((prev) => ({
         ...prev,
-        phone_number: (draft.phone || "").trim(),
-        address: (draft.location || "").trim(),
+        name: draft.name.trim(),
+        email: cleanEmail,
       }));
-  
+
       setEditVisible(false);
       Alert.alert("Success", "Profile updated.");
     } catch (error) {
       Alert.alert("Error", error.message || "Failed to save profile.");
     }
+  };
+
+  const closePasswordModal = () => {
+    setPasswordVisible(false);
+    setShowOldPassword(false);
+    setShowNewPassword(false);
+    setShowConfirmPassword(false);
   };
 
   // Change account password.
@@ -451,7 +474,7 @@ export default function EmployerProfile() {
       setOldPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      setPasswordVisible(false);
+      closePasswordModal();
 
       Alert.alert(
         "Password Updated",
@@ -568,9 +591,7 @@ export default function EmployerProfile() {
         {loading ? (
           <View style={styles.jobAppsEmptyContainer}>
             <ActivityIndicator size="large" color="#2623D3" />
-            <Text style={styles.jobAppsEmptyBody}>
-              Loading profile...
-            </Text>
+            <Text style={styles.jobAppsEmptyBody}>Loading profile...</Text>
           </View>
         ) : errorMessage ? (
           <View style={styles.jobAppsEmptyContainer}>
@@ -583,9 +604,7 @@ export default function EmployerProfile() {
             <Text style={styles.jobAppsEmptyTitle}>
               Unable to load profile
             </Text>
-            <Text style={styles.jobAppsEmptyBody}>
-              {errorMessage}
-            </Text>
+            <Text style={styles.jobAppsEmptyBody}>{errorMessage}</Text>
 
             <TouchableOpacity
               style={styles.jobAppsEmptyButton}
@@ -651,9 +670,7 @@ export default function EmployerProfile() {
                   size={13}
                   color="#FFFFFF"
                 />
-                <Text style={styles.empRoleText}>
-                  Employer Account
-                </Text>
+                <Text style={styles.empRoleText}>Employer Account</Text>
               </View>
 
               {!isVerified &&
@@ -684,16 +701,10 @@ export default function EmployerProfile() {
             </View>
 
             {/* Account Information */}
-            <Text style={styles.empSectionTitle}>
-              Account Information
-            </Text>
+            <Text style={styles.empSectionTitle}>Account Information</Text>
 
             <View style={styles.empInfoCard}>
-              <InfoRow
-                icon="person-outline"
-                label="Full Name"
-                value={name}
-              />
+              <InfoRow icon="person-outline" label="Full Name" value={name} />
 
               <View style={styles.empDivider} />
 
@@ -713,9 +724,7 @@ export default function EmployerProfile() {
             </View>
 
             {/* Company Information */}
-            <Text style={styles.empSectionTitle}>
-              Company Information
-            </Text>
+            <Text style={styles.empSectionTitle}>Company Information</Text>
 
             <View style={styles.empInfoCard}>
               <InfoRow
@@ -803,9 +812,9 @@ export default function EmployerProfile() {
 
               <Text style={styles.profileCompletionHint}>
                 {billingInfo.subscription
-                  ? `₱${Number(
-                      billingInfo.subscription.price
-                    ).toFixed(0)} / month`
+                  ? `₱${Number(billingInfo.subscription.price).toFixed(
+                      0
+                    )} / month`
                   : "Choose a plan to get monthly job posting credits."}
               </Text>
 
@@ -830,7 +839,8 @@ export default function EmployerProfile() {
                             width: `${Math.min(
                               100,
                               (billingInfo.postsUsed /
-                                billingInfo.subscription.monthly_post_limit) *
+                                billingInfo.subscription
+                                  .monthly_post_limit) *
                                 100
                             )}%`,
                           },
@@ -865,7 +875,12 @@ export default function EmployerProfile() {
             </View>
 
             {/* Available Subscription Plans */}
-            <Text style={[styles.empSectionTitle, styles.empPlansSectionTitle]}>
+            <Text
+              style={[
+                styles.empSectionTitle,
+                styles.empPlansSectionTitle,
+              ]}
+            >
               Available Subscription Plans
             </Text>
 
@@ -950,18 +965,14 @@ export default function EmployerProfile() {
               <Field
                 label="Full name"
                 value={draft.name || ""}
-                onChangeText={(val) =>
-                  setDraft({ ...draft, name: val })
-                }
+                onChangeText={(val) => setDraft({ ...draft, name: val })}
               />
 
               <Field
                 label="Email"
                 value={draft.email || ""}
                 keyboardType="email-address"
-                onChangeText={(val) =>
-                  setDraft({ ...draft, email: val })
-                }
+                onChangeText={(val) => setDraft({ ...draft, email: val })}
               />
 
               <TouchableOpacity
@@ -1036,7 +1047,7 @@ export default function EmployerProfile() {
         visible={passwordVisible}
         animationType="slide"
         transparent
-        onRequestClose={() => setPasswordVisible(false)}
+        onRequestClose={closePasswordModal}
       >
         <KeyboardAvoidingView
           style={styles.profileModalShade}
@@ -1044,12 +1055,10 @@ export default function EmployerProfile() {
         >
           <View style={styles.profileModalCard}>
             <View style={styles.employerModalHeader}>
-              <Text style={styles.employerModalTitle}>
-                Change Password
-              </Text>
+              <Text style={styles.employerModalTitle}>Change Password</Text>
               <TouchableOpacity
                 style={styles.employerCloseModalBtn}
-                onPress={() => setPasswordVisible(false)}
+                onPress={closePasswordModal}
               >
                 <Feather name="x" size={18} color="#111C4B" />
               </TouchableOpacity>
@@ -1059,30 +1068,33 @@ export default function EmployerProfile() {
               label="Current password"
               value={oldPassword}
               onChangeText={setOldPassword}
-              secureTextEntry
+              secureTextEntry={!showOldPassword}
+              toggleSecureEntry={() => setShowOldPassword((prev) => !prev)}
             />
 
             <Field
               label="New password (8+ chars, upper, lower, number)"
               value={newPassword}
               onChangeText={setNewPassword}
-              secureTextEntry
+              secureTextEntry={!showNewPassword}
+              toggleSecureEntry={() => setShowNewPassword((prev) => !prev)}
             />
 
             <Field
               label="Confirm new password"
               value={confirmPassword}
               onChangeText={setConfirmPassword}
-              secureTextEntry
+              secureTextEntry={!showConfirmPassword}
+              toggleSecureEntry={() =>
+                setShowConfirmPassword((prev) => !prev)
+              }
             />
 
             <TouchableOpacity
               style={styles.profileSaveBtn}
               onPress={changePassword}
             >
-              <Text style={styles.profileSaveBtnText}>
-                Update Password
-              </Text>
+              <Text style={styles.profileSaveBtnText}>Update Password</Text>
             </TouchableOpacity>
           </View>
         </KeyboardAvoidingView>
@@ -1100,9 +1112,7 @@ function InfoRow({ icon, label, value }) {
 
       <View style={styles.empInfoContent}>
         <Text style={styles.empInfoLabel}>{label}</Text>
-        <Text style={styles.empInfoValue}>
-          {value || "Not provided"}
-        </Text>
+        <Text style={styles.empInfoValue}>{value || "Not provided"}</Text>
       </View>
     </View>
   );
