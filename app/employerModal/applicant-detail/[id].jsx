@@ -1,4 +1,3 @@
-
 import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import {
@@ -23,6 +22,35 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { supabase } from "../../../lib/supabase";
+
+async function decryptValues(values) {
+  const unique = Array.from(
+    new Set(
+      (values || []).filter(
+        (v) => typeof v === "string" && v.trim().length > 0 && v.startsWith("v1:")
+      )
+    )
+  );
+
+  if (unique.length === 0) return new Map();
+
+  const { data, error } = await supabase.rpc("decrypt_texts", {
+    p_values: unique,
+  });
+
+  if (error || !Array.isArray(data)) return new Map();
+
+  const map = new Map();
+  unique.forEach((cipher, index) => {
+    map.set(cipher, data[index] ?? cipher);
+  });
+  return map;
+}
+
+function resolveDecrypted(value, map) {
+  if (!value) return value;
+  return map.get(value) ?? value;
+}
 
 const PIPELINE = [
   "Application Submitted",
@@ -222,17 +250,30 @@ export default function ApplicantDetailScreen() {
 
           if (!active) return;
 
-          setApplicantData(data);
-          setStatus(data.status);
-          setReplyMessage(data.reply_from_employer || "");
+          const decryptedMap = await decryptValues([
+            data.full_name,
+            data.email,
+          ]);
 
-          setInterviewAt(data.interview_at || null);
+          const resolvedData = {
+            ...data,
+            full_name:
+              resolveDecrypted(data.full_name, decryptedMap) ||
+              "Unknown Applicant",
+            email: resolveDecrypted(data.email, decryptedMap) || "",
+          };
+
+          setApplicantData(resolvedData);
+          setStatus(resolvedData.status);
+          setReplyMessage(resolvedData.reply_from_employer || "");
+
+          setInterviewAt(resolvedData.interview_at || null);
           setInterviewDetailsSentAt(
-            data.interview_details_sent_at || null
+            resolvedData.interview_details_sent_at || null
           );
 
-          setInterviewDate(toDateInput(data.interview_at));
-          setInterviewTime(toTimeInput(data.interview_at));
+          setInterviewDate(toDateInput(resolvedData.interview_at));
+          setInterviewTime(toTimeInput(resolvedData.interview_at));
         } catch (error) {
           if (active) {
             setApplicantData(null);

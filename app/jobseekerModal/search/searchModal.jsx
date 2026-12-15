@@ -15,6 +15,35 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import styles from "../../../components/stylesIn";
 import { supabase } from "../../../lib/supabase";
 
+async function decryptValues(values) {
+  const unique = Array.from(
+    new Set(
+      (values || []).filter(
+        (v) => typeof v === "string" && v.trim().length > 0 && v.startsWith("v1:")
+      )
+    )
+  );
+
+  if (unique.length === 0) return new Map();
+
+  const { data, error } = await supabase.rpc("decrypt_texts", {
+    p_values: unique,
+  });
+
+  if (error || !Array.isArray(data)) return new Map();
+
+  const map = new Map();
+  unique.forEach((cipher, index) => {
+    map.set(cipher, data[index] ?? cipher);
+  });
+  return map;
+}
+
+function resolveDecrypted(value, map) {
+  if (!value) return value;
+  return map.get(value) ?? value;
+}
+
 const JOB_TYPES = [
   "All",
   "Full-Time",
@@ -75,7 +104,22 @@ export default function SearchModal() {
         .eq("is_archived", false);
 
       if (active && !error && data) {
-        setAllJobs(data);
+        const decryptedMap = await decryptValues(
+          data.map((job) => job.profiles?.name)
+        );
+        if (!active) return;
+
+        const decryptedJobs = data.map((job) => ({
+          ...job,
+          profiles: job.profiles
+            ? {
+                ...job.profiles,
+                name: resolveDecrypted(job.profiles.name, decryptedMap),
+              }
+            : null,
+        }));
+
+        setAllJobs(decryptedJobs);
       }
     };
 

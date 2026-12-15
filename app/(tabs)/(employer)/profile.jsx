@@ -24,6 +24,35 @@ import { supabase } from "../../../lib/supabase";
 
 import { validatePassword } from "../../../validations/authValidation";
 
+async function decryptValues(values) {
+  const unique = Array.from(
+    new Set(
+      (values || []).filter(
+        (v) => typeof v === "string" && v.trim().length > 0 && v.startsWith("v1:")
+      )
+    )
+  );
+
+  if (unique.length === 0) return new Map();
+
+  const { data, error } = await supabase.rpc("decrypt_texts", {
+    p_values: unique,
+  });
+
+  if (error || !Array.isArray(data)) return new Map();
+
+  const map = new Map();
+  unique.forEach((cipher, index) => {
+    map.set(cipher, data[index] ?? cipher);
+  });
+  return map;
+}
+
+function resolveDecrypted(value, map) {
+  if (!value) return value;
+  return map.get(value) ?? value;
+}
+
 const SUBSCRIPTION_PLANS = [
   {
     name: "Basic",
@@ -219,11 +248,45 @@ export default function EmployerProfile() {
             throw verificationError;
           }
 
+          const decryptedMap = await decryptValues([
+            profileData?.name,
+            profileData?.email,
+            verificationData?.company_name,
+            verificationData?.branch,
+            verificationData?.company_location,
+          ]);
+
+          const resolvedProfile = profileData
+            ? {
+                ...profileData,
+                name: resolveDecrypted(profileData.name, decryptedMap),
+                email: resolveDecrypted(profileData.email, decryptedMap),
+              }
+            : null;
+
+          const resolvedVerification = verificationData
+            ? {
+                ...verificationData,
+                company_name: resolveDecrypted(
+                  verificationData.company_name,
+                  decryptedMap
+                ),
+                branch: resolveDecrypted(
+                  verificationData.branch,
+                  decryptedMap
+                ),
+                company_location: resolveDecrypted(
+                  verificationData.company_location,
+                  decryptedMap
+                ),
+              }
+            : null;
+
           const billingData = await fetchBillingInfo(user.id);
 
           if (active) {
-            setProfile(profileData);
-            setVerification(verificationData);
+            setProfile(resolvedProfile);
+            setVerification(resolvedVerification);
             setBillingInfo(billingData);
           }
         } catch (error) {
@@ -283,88 +346,66 @@ export default function EmployerProfile() {
 
   // Save profile changes.
   const saveProfile = async () => {
-    const cleanName = draft.name?.trim();
-    const cleanEmail = draft.email?.trim().toLowerCase();
-
-    if (!cleanName) {
+    if (!draft.name?.trim()) {
       Alert.alert("Name required", "Please enter your full name.");
       return;
     }
-
-    if (!/^\S+@\S+\.\S+$/.test(cleanEmail || "")) {
+  
+    const cleanEmail = draft.email?.trim().toLowerCase() || "";
+    if (!/^\S+@\S+\.\S+$/.test(cleanEmail)) {
       Alert.alert("Invalid email", "Please enter a valid email.");
       return;
     }
-
+  
     try {
-      const {
-        data: { user },
-        error: userError,
-      } = await supabase.auth.getUser();
-
-      if (userError || !user) {
-        throw new Error("No active user session.");
+      const userId = currentUser?.id;
+  
+      if (userId) {
+        const { error: profileError } = await supabase
+          .from("profiles")
+          .update({
+            name: draft.name.trim(),
+            email: cleanEmail,
+          })
+          .eq("id", userId);
+  
+        if (profileError) throw profileError;
+  
+        const { error: seekerError } = await supabase
+          .from("jobSeeker")
+          .upsert(
+            {
+              jobseeker_id: userId,
+              phone_number: (draft.phone || "").trim(),
+              address: (draft.location || "").trim(),
+              skills: skills,
+            },
+            { onConflict: "jobseeker_id" }
+          );
+  
+        if (seekerError) throw seekerError;
       }
-
-      // 1. Update name in public.profiles
-      const { data: updatedRows, error: profileError } = await supabase
-        .from("profiles")
-        .update({
-          name: cleanName,
-        })
-        .eq("id", user.id)
-        .select("id, name");
-
-      if (profileError) throw profileError;
-
-      if (!updatedRows || updatedRows.length === 0) {
-        throw new Error(
-          "No profile row was updated. Check RLS policies or user ID."
-        );
-      }
-
-      // 2. Update Auth user details
-      const authUpdates = {
-        data: { name: cleanName },
-      };
-
-      // Only update email if it changed.
-      if (cleanEmail !== email.toLowerCase()) {
-        authUpdates.email = cleanEmail;
-      }
-
-      const { error: authError } =
-        await supabase.auth.updateUser(authUpdates);
-
-      if (authError) throw authError;
-
-      // 3. Update local profile and AuthContext.
-      setProfile((prev) => ({
-        ...prev,
-        name: cleanName,
+  
+      await updateCurrentUser({
+        name: draft.name.trim(),
         email: cleanEmail,
+        phone: (draft.phone || "").trim(),
+        location: (draft.location || "").trim(),
+      });
+  
+      setDisplayName(draft.name.trim());
+      setDisplayEmail(cleanEmail);
+  
+      setJobSeekerData((prev) => ({
+        ...prev,
+        phone_number: (draft.phone || "").trim(),
+        address: (draft.location || "").trim(),
       }));
-
-      if (updateCurrentUser) {
-        await updateCurrentUser({
-          name: cleanName,
-          email: cleanEmail,
-        });
-      }
-
+  
       setEditVisible(false);
-
-      Alert.alert(
-        "Success",
-        cleanEmail !== email.toLowerCase()
-          ? "Profile updated. Check your new email inbox if confirmation is required."
-          : "Profile updated successfully."
-      );
+      Alert.alert("Success", "Profile updated.");
     } catch (error) {
-      Alert.alert(
-        "Database Update Failed",
-        error.message || "Failed to update profile."
-      );
+      Alert.alert("Error", error.message || "Failed to save profile.");
     }
   };
 

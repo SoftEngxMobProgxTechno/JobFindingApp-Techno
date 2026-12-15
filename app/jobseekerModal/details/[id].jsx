@@ -27,6 +27,35 @@ import { useApplications } from "../../../context/ApplicationsContext";
 import { useAuth } from "../../../context/AuthContext";
 import { supabase } from "../../../lib/supabase";
 
+async function decryptValues(values) {
+  const unique = Array.from(
+    new Set(
+      (values || []).filter(
+        (v) => typeof v === "string" && v.trim().length > 0 && v.startsWith("v1:")
+      )
+    )
+  );
+
+  if (unique.length === 0) return new Map();
+
+  const { data, error } = await supabase.rpc("decrypt_texts", {
+    p_values: unique,
+  });
+
+  if (error || !Array.isArray(data)) return new Map();
+
+  const map = new Map();
+  unique.forEach((cipher, index) => {
+    map.set(cipher, data[index] ?? cipher);
+  });
+  return map;
+}
+
+function resolveDecrypted(value, map) {
+  if (!value) return value;
+  return map.get(value) ?? value;
+}
+
 const APPLICATION_STATUS_CONFIG = {
   "Application Submitted": {
     bg: "#FFF3CF",
@@ -164,7 +193,7 @@ export default function JobDetails() {
             }
           }
 
-          let resolvedCompany = jobData.profiles?.name || "Employer";
+          let verificationRecord = null;
           let resolvedAvatar = jobData.profiles?.avatar_url || null;
 
           if (jobData.employer_id) {
@@ -182,7 +211,7 @@ export default function JobDetails() {
             if (!active) return;
 
             if (!verificationError && verificationData?.company_name) {
-              resolvedCompany = verificationData.company_name;
+              verificationRecord = verificationData;
             } else if (verificationError) {
               console.warn(
                 "Unable to load verified company name:",
@@ -191,7 +220,23 @@ export default function JobDetails() {
             }
           }
 
+          const decryptedMap = await decryptValues([
+            jobData.profiles?.name,
+            verificationRecord?.company_name,
+          ]);
+
           if (!active) return;
+
+          const decryptedProfileName = resolveDecrypted(
+            jobData.profiles?.name,
+            decryptedMap
+          );
+          const decryptedVerifiedCompany = resolveDecrypted(
+            verificationRecord?.company_name,
+            decryptedMap
+          );
+          const resolvedCompany =
+            decryptedVerifiedCompany || decryptedProfileName || "Employer";
 
           setCompanyName(resolvedCompany);
           setCompanyAvatar(resolvedAvatar);

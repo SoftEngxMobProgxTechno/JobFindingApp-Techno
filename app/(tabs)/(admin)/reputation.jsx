@@ -1,15 +1,14 @@
-
 import { Feather } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
-    ActivityIndicator,
-    RefreshControl,
-    ScrollView,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  RefreshControl,
+  ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { TopNav } from "../../../components/Navigations";
@@ -25,6 +24,35 @@ const FILTERS = [
   "Poor Reliability",
   "Not Rated",
 ];
+
+async function decryptValues(values) {
+  const unique = Array.from(
+    new Set(
+      (values || []).filter(
+        (v) => typeof v === "string" && v.trim().length > 0 && v.startsWith("v1:")
+      )
+    )
+  );
+
+  if (unique.length === 0) return new Map();
+
+  const { data, error } = await supabase.rpc("decrypt_texts", {
+    p_values: unique,
+  });
+
+  if (error || !Array.isArray(data)) return new Map();
+
+  const map = new Map();
+  unique.forEach((cipher, index) => {
+    map.set(cipher, data[index] ?? cipher);
+  });
+  return map;
+}
+
+function resolveDecrypted(value, map) {
+  if (!value) return value;
+  return map.get(value) ?? value;
+}
 
 function getTier(score) {
   if (score === null || score === undefined) return "Not Rated";
@@ -72,11 +100,7 @@ function shortenId(value) {
 }
 
 function SectionTitle({ children }) {
-  return (
-    <Text style={adminStyles.sectionTitle}>
-      {children}
-    </Text>
-  );
+  return <Text style={adminStyles.sectionTitle}>{children}</Text>;
 }
 
 function DetailRow({ label, value, valueColor }) {
@@ -154,8 +178,7 @@ function EmployerDetails({ details, loading, error }) {
           <View key={deadline.id} style={styles.recordCard}>
             <View style={adminStyles.rowBetween}>
               <Text style={styles.recordTitle}>
-                {(deadline.deadline_type || "Accountability")
-                  .replaceAll("_", " ")}
+                {(deadline.deadline_type || "Accountability").replaceAll("_", " ")}
               </Text>
               <DeadlineStatus deadline={deadline} />
             </View>
@@ -164,18 +187,9 @@ function EmployerDetails({ details, loading, error }) {
               label="Application"
               value={shortenId(deadline.application_id)}
             />
-            <DetailRow
-              label="Due date"
-              value={formatDate(deadline.due_at)}
-            />
-            <DetailRow
-              label="Resolved"
-              value={formatDate(deadline.resolved_at)}
-            />
-            <DetailRow
-              label="Missed"
-              value={formatDate(deadline.missed_at)}
-            />
+            <DetailRow label="Due date" value={formatDate(deadline.due_at)} />
+            <DetailRow label="Resolved" value={formatDate(deadline.resolved_at)} />
+            <DetailRow label="Missed" value={formatDate(deadline.missed_at)} />
             <DetailRow
               label="Penalty applied"
               value={formatDate(deadline.penalty_applied_at)}
@@ -188,9 +202,7 @@ function EmployerDetails({ details, loading, error }) {
       <SectionTitle>Reputation History</SectionTitle>
 
       {logs.length === 0 ? (
-        <Text style={styles.emptyDetails}>
-          No reputation history recorded.
-        </Text>
+        <Text style={styles.emptyDetails}>No reputation history recorded.</Text>
       ) : (
         logs.map((log) => {
           const points = Number(log.points_change || 0);
@@ -200,14 +212,19 @@ function EmployerDetails({ details, loading, error }) {
             <View key={log.id} style={styles.recordCard}>
               <View style={adminStyles.rowBetween}>
                 <Text style={styles.recordTitle}>
-                  {(log.event_type || "Reputation event")
-                    .replaceAll("_", " ")}
+                  {(log.event_type || "Reputation event").replaceAll("_", " ")}
                 </Text>
 
                 <Text
                   style={[
                     styles.points,
-                    { color: positive ? "#15803D" : points < 0 ? "#E13F58" : "#64748B" },
+                    {
+                      color: positive
+                        ? "#15803D"
+                        : points < 0
+                          ? "#E13F58"
+                          : "#64748B",
+                    },
                   ]}
                 >
                   {points > 0 ? "+" : ""}
@@ -216,9 +233,7 @@ function EmployerDetails({ details, loading, error }) {
               </View>
 
               {!!log.description && (
-                <Text style={styles.description}>
-                  {log.description}
-                </Text>
+                <Text style={styles.description}>{log.description}</Text>
               )}
 
               <DetailRow
@@ -233,10 +248,7 @@ function EmployerDetails({ details, loading, error }) {
                 label="Application"
                 value={shortenId(log.application_id)}
               />
-              <DetailRow
-                label="Date"
-                value={formatDate(log.created_at)}
-              />
+              <DetailRow label="Date" value={formatDate(log.created_at)} />
             </View>
           );
         })
@@ -267,41 +279,47 @@ export default function AdminReputation() {
     try {
       const { data: profiles, error: profilesError } = await supabase
         .from("profiles")
-        .select("id, name, email, role, status")
-        .order("name", { ascending: true });
+        .select("id, name, email, role, status");
 
       if (profilesError) throw profilesError;
 
       const employerProfiles = (profiles || []).filter(
-        (profile) =>
-          String(profile.role || "").toLowerCase() === "employer"
+        (profile) => String(profile.role || "").toLowerCase() === "employer"
       );
 
-      const { data: reputationRows, error: reputationError } =
-        await supabase
-          .from("employer_reputation")
-          .select("employer_id, score, updated_at");
+      const { data: reputationRows, error: reputationError } = await supabase
+        .from("employer_reputation")
+        .select("employer_id, score, updated_at");
 
       if (reputationError) throw reputationError;
 
-      const reputationMap = new Map(
-        (reputationRows || []).map((item) => [
-          item.employer_id,
-          item,
-        ])
+      const decryptedMap = await decryptValues(
+        employerProfiles.flatMap((p) => [p.name, p.email])
       );
 
-      const combined = employerProfiles.map((profile) => {
-        const reputation = reputationMap.get(profile.id);
-        const score = reputation?.score ?? null;
+      const reputationMap = new Map(
+        (reputationRows || []).map((item) => [item.employer_id, item])
+      );
 
-        return {
-          ...profile,
-          reputation_score: score,
-          reputation_tier: getTier(score),
-          reputation_updated_at: reputation?.updated_at ?? null,
-        };
-      });
+      const combined = employerProfiles
+        .map((profile) => {
+          const reputation = reputationMap.get(profile.id);
+          const score = reputation?.score ?? null;
+          const decryptedName = resolveDecrypted(profile.name, decryptedMap);
+          const decryptedEmail = resolveDecrypted(profile.email, decryptedMap);
+
+          return {
+            ...profile,
+            name: decryptedName,
+            email: decryptedEmail,
+            reputation_score: score,
+            reputation_tier: getTier(score),
+            reputation_updated_at: reputation?.updated_at ?? null,
+          };
+        })
+        .sort((a, b) =>
+          String(a.name || "").localeCompare(String(b.name || ""))
+        );
 
       setEmployers(combined);
     } catch (error) {
@@ -340,17 +358,11 @@ export default function AdminReputation() {
   const counts = useMemo(() => {
     return {
       total: employers.length,
-      rated: employers.filter(
-        (item) => item.reputation_score !== null
-      ).length,
+      rated: employers.filter((item) => item.reputation_score !== null).length,
       needsAttention: employers.filter(
-        (item) =>
-          item.reputation_score !== null &&
-          item.reputation_score < 60
+        (item) => item.reputation_score !== null && item.reputation_score < 60
       ).length,
-      notRated: employers.filter(
-        (item) => item.reputation_score === null
-      ).length,
+      notRated: employers.filter((item) => item.reputation_score === null).length,
     };
   }, [employers]);
 
@@ -429,17 +441,14 @@ export default function AdminReputation() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-          />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
         <View>
           <Text style={adminStyles.title}>Employer Reputation</Text>
           <Text style={adminStyles.subtitle}>
-            Review employer reliability scores, accountability deadlines,
-            and reputation history.
+            Review employer reliability scores, accountability deadlines, and
+            reputation history.
           </Text>
         </View>
 
@@ -538,17 +547,11 @@ export default function AdminReputation() {
                 >
                   <View style={adminStyles.rowBetween}>
                     <View style={{ flex: 1 }}>
-                      <Text
-                        style={adminStyles.name}
-                        numberOfLines={1}
-                      >
+                      <Text style={adminStyles.name} numberOfLines={1}>
                         {employer.name || "Unnamed Employer"}
                       </Text>
 
-                      <Text
-                        style={adminStyles.meta}
-                        numberOfLines={1}
-                      >
+                      <Text style={adminStyles.meta} numberOfLines={1}>
                         {employer.email || "No email available"}
                       </Text>
 
@@ -569,9 +572,7 @@ export default function AdminReputation() {
 
                   <View style={styles.scoreRow}>
                     <View>
-                      <Text style={styles.scoreLabel}>
-                        Reputation Score
-                      </Text>
+                      <Text style={styles.scoreLabel}>Reputation Score</Text>
                       <Text style={styles.scoreValue}>
                         {employer.reputation_score === null
                           ? "—"
@@ -606,9 +607,7 @@ export default function AdminReputation() {
                 {isExpanded && (
                   <View style={styles.expandedArea}>
                     <View style={styles.expandedHeader}>
-                      <Text style={styles.expandedTitle}>
-                        Employer Records
-                      </Text>
+                      <Text style={styles.expandedTitle}>Employer Records</Text>
 
                       <TouchableOpacity
                         onPress={() => retryDetails(employer.id)}
@@ -634,9 +633,9 @@ export default function AdminReputation() {
           })}
 
         <Text style={styles.footerNote}>
-          Reputation records are displayed for administrative review.
-          Scores, penalties, and accountability deadlines are managed
-          automatically by the system.
+          Reputation records are displayed for administrative review. Scores,
+          penalties, and accountability deadlines are managed automatically by the
+          system.
         </Text>
       </ScrollView>
     </SafeAreaView>

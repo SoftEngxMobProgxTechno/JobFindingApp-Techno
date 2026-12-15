@@ -1,8 +1,7 @@
-
 import { Feather, Ionicons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -24,6 +23,44 @@ import styles from "../../../components/stylesIn";
 import { useAuth } from "../../../context/AuthContext";
 import { useAvatarUpload } from "../../../hooks/use-avatar-upload";
 import { supabase } from "../../../lib/supabase";
+import { validatePassword } from "../../../validations/authValidation";
+
+async function decryptValues(values) {
+  const unique = Array.from(
+    new Set(
+      (values || []).filter(
+        (v) => typeof v === "string" && v.trim().length > 0 && v.startsWith("v1:")
+      )
+    )
+  );
+
+  if (unique.length === 0) return new Map();
+
+  const { data, error } = await supabase.rpc("decrypt_texts", {
+    p_values: unique,
+  });
+
+  if (error) {
+    console.error("decrypt_texts failed:", error);
+    return new Map();
+  }
+
+  if (!Array.isArray(data)) {
+    console.warn("decrypt_texts returned non-array:", data);
+    return new Map();
+  }
+
+  const map = new Map();
+  unique.forEach((cipher, index) => {
+    map.set(cipher, data[index] ?? cipher);
+  });
+  return map;
+}
+
+function resolveDecrypted(value, map) {
+  if (!value) return value;
+  return map.get(value) ?? value;
+}
 
 // Profile information row
 function InfoRow({ icon, label, value }) {
@@ -83,6 +120,9 @@ export default function Profile() {
   const [loading, setLoading] = useState(true);
   const [jobSeekerData, setJobSeekerData] = useState(null);
 
+  const [displayName, setDisplayName] = useState(currentUser?.name || "");
+  const [displayEmail, setDisplayEmail] = useState(currentUser?.email || "");
+
   const [editVisible, setEditVisible] = useState(false);
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [passwordVisible, setPasswordVisible] = useState(false);
@@ -95,8 +135,29 @@ export default function Profile() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
-  const name = currentUser?.name || "Your Name";
-  const email = currentUser?.email || "";
+  useEffect(() => {
+    let active = true;
+
+    const syncAuthIdentity = async () => {
+      const rawName = currentUser?.name || "";
+      const rawEmail = currentUser?.email || "";
+
+      const decryptedMap = await decryptValues([rawName, rawEmail]);
+      if (!active) return;
+
+      setDisplayName(resolveDecrypted(rawName, decryptedMap));
+      setDisplayEmail(resolveDecrypted(rawEmail, decryptedMap));
+    };
+
+    syncAuthIdentity();
+
+    return () => {
+      active = false;
+    };
+  }, [currentUser?.name, currentUser?.email]);
+
+  const name = displayName || "Your Name";
+  const email = displayEmail || "";
 
   // Generate initials for the profile avatar
   const initials =
@@ -143,15 +204,35 @@ export default function Profile() {
 
       if (error) {
         console.log("Error loading jobSeeker table data:", error.message);
-      } else if (data) {
-        setJobSeekerData(data);
+      }
+
+      const decryptedMap = await decryptValues([
+        currentUser?.name,
+        currentUser?.email,
+        data?.address,
+        data?.phone_number,
+      ]);
+
+      if (currentUser?.name) {
+        setDisplayName(resolveDecrypted(currentUser.name, decryptedMap));
+      }
+      if (currentUser?.email) {
+        setDisplayEmail(resolveDecrypted(currentUser.email, decryptedMap));
+      }
+
+      if (data) {
+        setJobSeekerData({
+          ...data,
+          address: resolveDecrypted(data.address, decryptedMap),
+          phone_number: resolveDecrypted(data.phone_number, decryptedMap),
+        });
       }
     } catch (error) {
       console.log("Profile load exception:", error);
     } finally {
       setLoading(false);
     }
-  }, [currentUser?.id]);
+  }, [currentUser?.id, currentUser?.name, currentUser?.email]);
 
   useFocusEffect(
     useCallback(() => {
@@ -199,12 +280,17 @@ export default function Profile() {
 
   // Save profile information
   const saveProfile = async () => {
-    if (!draft.name?.trim()) {
+    const cleanName = draft.name?.trim() || "";
+    const cleanEmail = draft.email?.trim().toLowerCase() || "";
+    const cleanPhone = draft.phone?.trim() || "";
+    const cleanAddress = draft.location?.trim() || "";
+
+    if (!cleanName) {
       Alert.alert("Name required", "Please enter your full name.");
       return;
     }
 
-    if (!/^\S+@\S+\.\S+$/.test(draft.email?.trim() || "")) {
+    if (!/^\S+@\S+\.\S+$/.test(cleanEmail)) {
       Alert.alert("Invalid email", "Please enter a valid email.");
       return;
     }
@@ -213,10 +299,13 @@ export default function Profile() {
       const userId = currentUser?.id;
 
       if (userId) {
-        // Update profile name
+        // Update profile name and email
         const { error: profileError } = await supabase
           .from("profiles")
-          .update({ name: draft.name.trim() })
+          .update({
+            name: cleanName,
+            email: cleanEmail,
+          })
           .eq("id", userId);
 
         if (profileError) throw profileError;
@@ -227,8 +316,8 @@ export default function Profile() {
           .upsert(
             {
               jobseeker_id: userId,
-              phone_number: draft.phone.trim(),
-              address: draft.location.trim(),
+              phone_number: cleanPhone,
+              address: cleanAddress,
               skills: skills,
             },
             { onConflict: "jobseeker_id" }
@@ -238,16 +327,19 @@ export default function Profile() {
       }
 
       await updateCurrentUser({
-        name: draft.name.trim(),
-        email: draft.email.trim().toLowerCase(),
-        phone: draft.phone.trim(),
-        location: draft.location.trim(),
+        name: cleanName,
+        email: cleanEmail,
+        phone: cleanPhone,
+        location: cleanAddress,
       });
+
+      setDisplayName(cleanName);
+      setDisplayEmail(cleanEmail);
 
       setJobSeekerData((prev) => ({
         ...prev,
-        phone_number: draft.phone.trim(),
-        address: draft.location.trim(),
+        phone_number: cleanPhone,
+        address: cleanAddress,
       }));
 
       setEditVisible(false);
@@ -433,7 +525,6 @@ export default function Profile() {
       return;
     }
 
-    // [CHANGED] was: newPassword.length < 6
     const passwordError = validatePassword(newPassword);
 
     if (passwordError) {

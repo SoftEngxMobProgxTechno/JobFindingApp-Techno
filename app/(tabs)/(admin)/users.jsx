@@ -1,4 +1,3 @@
-
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import {
@@ -21,6 +20,35 @@ const FILTERS = ["All", "Job Seeker", "Employer"];
 const isEmployer = (user) =>
   String(user.role || "").toLowerCase() === "employer";
 
+async function decryptValues(values) {
+  const unique = Array.from(
+    new Set(
+      (values || []).filter(
+        (v) => typeof v === "string" && v.trim().length > 0 && v.startsWith("v1:")
+      )
+    )
+  );
+
+  if (unique.length === 0) return new Map();
+
+  const { data, error } = await supabase.rpc("decrypt_texts", {
+    p_values: unique,
+  });
+
+  if (error || !Array.isArray(data)) return new Map();
+
+  const map = new Map();
+  unique.forEach((cipher, index) => {
+    map.set(cipher, data[index] ?? cipher);
+  });
+  return map;
+}
+
+function resolveDecrypted(value, map) {
+  if (!value) return value;
+  return map.get(value) ?? value;
+}
+
 export default function ManageUsers() {
   const [accounts, setAccounts] = useState([]);
   const [query, setQuery] = useState("");
@@ -42,10 +70,20 @@ export default function ManageUsers() {
 
       if (error) throw error;
 
+      const nonAdmins = (data || []).filter(
+        (user) => String(user.role).toLowerCase() !== "admin"
+      );
+
+      const decryptedMap = await decryptValues(
+        nonAdmins.flatMap((u) => [u.name, u.email])
+      );
+
       setAccounts(
-        (data || []).filter(
-          (user) => String(user.role).toLowerCase() !== "admin"
-        )
+        nonAdmins.map((user) => ({
+          ...user,
+          name: resolveDecrypted(user.name, decryptedMap),
+          email: resolveDecrypted(user.email, decryptedMap),
+        }))
       );
     } catch (error) {
       setErrorMessage(error.message);
@@ -249,8 +287,8 @@ export default function ManageUsers() {
                       {processingId === user.id
                         ? "Processing..."
                         : status === "active"
-                        ? "Suspend"
-                        : "Re-activate"}
+                          ? "Suspend"
+                          : "Re-activate"}
                     </Text>
                   </TouchableOpacity>
                 </View>

@@ -15,6 +15,35 @@ import styles from "../../../components/stylesIn";
 import { useAuth } from "../../../context/AuthContext";
 import { supabase } from "../../../lib/supabase";
 
+async function decryptValues(values) {
+  const unique = Array.from(
+    new Set(
+      (values || []).filter(
+        (v) => typeof v === "string" && v.trim().length > 0 && v.startsWith("v1:")
+      )
+    )
+  );
+
+  if (unique.length === 0) return new Map();
+
+  const { data, error } = await supabase.rpc("decrypt_texts", {
+    p_values: unique,
+  });
+
+  if (error || !Array.isArray(data)) return new Map();
+
+  const map = new Map();
+  unique.forEach((cipher, index) => {
+    map.set(cipher, data[index] ?? cipher);
+  });
+  return map;
+}
+
+function resolveDecrypted(value, map) {
+  if (!value) return value;
+  return map.get(value) ?? value;
+}
+
 const FILTERS = [
   "All",
   "Application Submitted",
@@ -126,7 +155,7 @@ export default function JobApps() {
             ),
           ];
 
-          const companyMap = {};
+          let rawVerifications = [];
 
           if (employerIds.length > 0) {
             const {
@@ -138,11 +167,7 @@ export default function JobApps() {
               .in("employer_id", employerIds);
 
             if (!verError && verificationData) {
-              verificationData.forEach((item) => {
-                if (item.employer_id && item.company_name) {
-                  companyMap[item.employer_id] = item.company_name;
-                }
-              });
+              rawVerifications = verificationData;
             } else if (verError) {
               console.warn(
                 "Company verification lookup error:",
@@ -150,6 +175,22 @@ export default function JobApps() {
               );
             }
           }
+
+          const decryptedMap = await decryptValues([
+            ...rawVerifications.map((item) => item.company_name),
+            ...jobs.map((job) => job.profiles?.name),
+          ]);
+
+          const companyMap = {};
+          rawVerifications.forEach((item) => {
+            const decryptedCompany = resolveDecrypted(
+              item.company_name,
+              decryptedMap
+            );
+            if (item.employer_id && decryptedCompany) {
+              companyMap[item.employer_id] = decryptedCompany;
+            }
+          });
 
           // 4. Fetch employer reputation scores
           let reputationByEmployer = {};
@@ -179,7 +220,10 @@ export default function JobApps() {
             const verifiedCompany =
               companyMap[relatedJob?.employer_id];
 
-            const profileName = relatedJob?.profiles?.name;
+            const profileName = resolveDecrypted(
+              relatedJob?.profiles?.name,
+              decryptedMap
+            );
             const profileAvatar = relatedJob?.profiles?.avatar_url || null;
 
             const resolvedCompanyName =

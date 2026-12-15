@@ -1,4 +1,3 @@
-
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
@@ -24,6 +23,35 @@ const BUCKET = "employer-documents";
 
 const formatDate = (date) =>
   date ? new Date(date).toLocaleDateString() : "—";
+
+async function decryptValues(values) {
+  const unique = Array.from(
+    new Set(
+      (values || []).filter(
+        (v) => typeof v === "string" && v.trim().length > 0 && v.startsWith("v1:")
+      )
+    )
+  );
+
+  if (unique.length === 0) return new Map();
+
+  const { data, error } = await supabase.rpc("decrypt_texts", {
+    p_values: unique,
+  });
+
+  if (error || !Array.isArray(data)) return new Map();
+
+  const map = new Map();
+  unique.forEach((cipher, index) => {
+    map.set(cipher, data[index] ?? cipher);
+  });
+  return map;
+}
+
+function resolveDecrypted(value, map) {
+  if (!value) return value;
+  return map.get(value) ?? value;
+}
 
 function DocumentRow({ file }) {
   const isImage = /\.(jpg|jpeg|png|webp)$/i.test(file.name);
@@ -98,9 +126,22 @@ export default function VerifyEmployers() {
 
       if (profilesError) throw profilesError;
 
+      const decryptedMap = await decryptValues([
+        ...(requests || []).flatMap((r) => [
+          r.company_name,
+          r.branch,
+          r.company_location,
+        ]),
+        ...(profiles || []).flatMap((p) => [p.name, p.email]),
+      ]);
+
       const profileMap = {};
       (profiles || []).forEach((profile) => {
-        profileMap[profile.id] = profile;
+        profileMap[profile.id] = {
+          ...profile,
+          name: resolveDecrypted(profile.name, decryptedMap),
+          email: resolveDecrypted(profile.email, decryptedMap),
+        };
       });
 
       const formatted = await Promise.all(
@@ -126,6 +167,12 @@ export default function VerifyEmployers() {
 
           return {
             ...request,
+            company_name: resolveDecrypted(request.company_name, decryptedMap),
+            branch: resolveDecrypted(request.branch, decryptedMap),
+            company_location: resolveDecrypted(
+              request.company_location,
+              decryptedMap
+            ),
             owner: profileMap[request.employer_id],
             reviewer: profileMap[request.reviewed_by],
             documents,
@@ -316,9 +363,7 @@ export default function VerifyEmployers() {
                 </Text>
 
                 {employer.documents.length === 0 ? (
-                  <Text style={adminStyles.meta}>
-                    No documents on file.
-                  </Text>
+                  <Text style={adminStyles.meta}>No documents on file.</Text>
                 ) : (
                   employer.documents.map((file) => (
                     <DocumentRow key={file.path} file={file} />
