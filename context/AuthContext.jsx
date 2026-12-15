@@ -376,19 +376,15 @@ export function AuthProvider({ children }) {
 
     // Report a failed login so the server can track attempts and
   // raise an Intrusion Alert for admins. Never blocks or breaks login.
-    const reportFailedLogin = async (email) => {
+      const reportFailedLogin = async (email) => {
     try {
-      const { data, error } = await supabase.functions.invoke(
-        "smart-api",
-        { body: { email: email.trim().toLowerCase() } }
-      );
+      const { error } = await supabase.rpc("report_failed_login", {
+        p_email: email.trim().toLowerCase(),
+      });
 
-      console.log(
-        "report-failed-login result:",
-        JSON.stringify(data),
-        "| error:",
-        error?.message
-      );
+      if (error) {
+        console.log("report_failed_login error:", error.message);
+      }
     } catch (error) {
       console.log("Report failed login error:", error?.message);
     }
