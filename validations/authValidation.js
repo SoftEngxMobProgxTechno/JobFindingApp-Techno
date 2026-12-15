@@ -25,6 +25,11 @@ export function validatePassword(password) {
   if (!/[^A-Za-z0-9\s]/.test(password)) {
     return "Password must include a special character (for example ! @ # $ %).";
   }
+  
+  // [NEW] maximum length check
+  if (password.length > 32) {
+    return "Password must be at most 32 characters.";
+  }
 
   return "";
 }
