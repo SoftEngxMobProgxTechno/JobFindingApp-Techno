@@ -181,7 +181,7 @@ export default function Register() {
 
               {/* [NEW] password rules hint shown under the password field */}
               <Text style={styles.subtitle}>
-                Use at least 8 characters, with an uppercase letter,
+                Use at least 12 characters, with an uppercase letter,
                 a lowercase letter, and a number.
               </Text>
 

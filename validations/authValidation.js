@@ -1,8 +1,8 @@
 
 
 export function validatePassword(password) {
-  if (!password || password.length < 8) {
-    return "Password must be at least 8 characters.";
+  if (!password || password.length < 12) {
+    return "Password must be at least 12 characters.";
   }
 
   if (/\s/.test(password)) {
@@ -24,6 +24,11 @@ export function validatePassword(password) {
   // [NEW] special character check
   if (!/[^A-Za-z0-9\s]/.test(password)) {
     return "Password must include a special character (for example ! @ # $ %).";
+  }
+  
+  // [NEW] maximum length check
+  if (password.length > 32) {
+    return "Password must be at most 32 characters.";
   }
 
   return "";
