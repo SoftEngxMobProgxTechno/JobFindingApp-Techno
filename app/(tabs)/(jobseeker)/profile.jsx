@@ -29,7 +29,10 @@ async function decryptValues(values) {
   const unique = Array.from(
     new Set(
       (values || []).filter(
-        (v) => typeof v === "string" && v.trim().length > 0 && v.startsWith("v1:")
+        (v) =>
+          typeof v === "string" &&
+          v.trim().length > 0 &&
+          v.startsWith("v1:")
       )
     )
   );
@@ -89,27 +92,60 @@ function Field({
   keyboardType,
   multiline,
   secureTextEntry,
+  toggleSecureEntry,
 }) {
   return (
     <View style={styles.profileFieldGroup}>
       <Text style={styles.profileFieldLabel}>{label}</Text>
 
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder || label}
-        placeholderTextColor="#9299AB"
-        keyboardType={keyboardType || "default"}
-        multiline={multiline}
-        secureTextEntry={secureTextEntry}
-        autoCapitalize={
-          keyboardType === "email-address" ? "none" : "sentences"
+      <View
+        style={
+          toggleSecureEntry
+            ? {
+                flexDirection: "row",
+                alignItems: "center",
+              }
+            : undefined
         }
-        style={[
-          styles.profileInput,
-          multiline && styles.profileInputMultiline,
-        ]}
-      />
+      >
+        <TextInput
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={placeholder || label}
+          placeholderTextColor="#9299AB"
+          keyboardType={keyboardType || "default"}
+          multiline={multiline}
+          secureTextEntry={secureTextEntry}
+          autoCapitalize={
+            keyboardType === "email-address" ? "none" : "sentences"
+          }
+          style={[
+            styles.profileInput,
+            multiline && styles.profileInputMultiline,
+            toggleSecureEntry && { flex: 1, paddingRight: 42 },
+          ]}
+        />
+
+        {toggleSecureEntry && (
+          <TouchableOpacity
+            onPress={toggleSecureEntry}
+            accessibilityLabel={
+              secureTextEntry ? `Show ${label}` : `Hide ${label}`
+            }
+            style={{
+              position: "absolute",
+              right: 12,
+              padding: 4,
+            }}
+          >
+            <Feather
+              name={secureTextEntry ? "eye-off" : "eye"}
+              size={18}
+              color="#67759A"
+            />
+          </TouchableOpacity>
+        )}
+      </View>
     </View>
   );
 }
@@ -134,6 +170,9 @@ export default function Profile() {
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showOldPassword, setShowOldPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -171,14 +210,12 @@ export default function Profile() {
       .toUpperCase() || "JS";
 
   // Avatar upload hook
-  const {
-    uploading: avatarUploading,
-    openMenu: openAvatarMenu,
-  } = useAvatarUpload({
-    userId: currentUser?.id,
-    avatarUrl: currentUser?.avatar_url,
-    onChange: (url) => updateCurrentUser({ avatar_url: url }),
-  });
+  const { uploading: avatarUploading, openMenu: openAvatarMenu } =
+    useAvatarUpload({
+      userId: currentUser?.id,
+      avatarUrl: currentUser?.avatar_url,
+      onChange: (url) => updateCurrentUser({ avatar_url: url }),
+    });
 
   // Load job seeker information from Supabase
   const loadJobSeekerProfile = useCallback(async () => {
@@ -299,7 +336,6 @@ export default function Profile() {
       const userId = currentUser?.id;
 
       if (userId) {
-        // Update profile name and email
         const { error: profileError } = await supabase
           .from("profiles")
           .update({
@@ -310,7 +346,6 @@ export default function Profile() {
 
         if (profileError) throw profileError;
 
-        // Update job seeker information
         const { error: seekerError } = await supabase
           .from("jobSeeker")
           .upsert(
@@ -356,8 +391,7 @@ export default function Profile() {
     if (!skill) return;
 
     const alreadyExists = skills.some(
-      (item) =>
-        String(item).trim().toLowerCase() === skill.toLowerCase()
+      (item) => String(item).trim().toLowerCase() === skill.toLowerCase()
     );
 
     if (alreadyExists) {
@@ -399,54 +433,45 @@ export default function Profile() {
 
   // Remove a skill
   const removeSkill = (skill) => {
-    Alert.alert(
-      "Remove skill",
-      `Remove "${skill}" from your profile?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Remove",
-          style: "destructive",
-          onPress: async () => {
-            const updatedSkills = skills.filter(
-              (item) => item !== skill
-            );
+    Alert.alert("Remove skill", `Remove "${skill}" from your profile?`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Remove",
+        style: "destructive",
+        onPress: async () => {
+          const updatedSkills = skills.filter((item) => item !== skill);
 
-            try {
-              const userId = currentUser?.id;
+          try {
+            const userId = currentUser?.id;
 
-              if (userId) {
-                const { error } = await supabase
-                  .from("jobSeeker")
-                  .upsert(
-                    {
-                      jobseeker_id: userId,
-                      skills: updatedSkills,
-                    },
-                    { onConflict: "jobseeker_id" }
-                  );
+            if (userId) {
+              const { error } = await supabase
+                .from("jobSeeker")
+                .upsert(
+                  {
+                    jobseeker_id: userId,
+                    skills: updatedSkills,
+                  },
+                  { onConflict: "jobseeker_id" }
+                );
 
-                if (error) throw error;
-              }
-
-              await updateCurrentUser({
-                skills: updatedSkills,
-              });
-
-              setJobSeekerData((prev) => ({
-                ...prev,
-                skills: updatedSkills,
-              }));
-            } catch (error) {
-              Alert.alert(
-                "Unable to remove skill",
-                "Please try again."
-              );
+              if (error) throw error;
             }
-          },
+
+            await updateCurrentUser({
+              skills: updatedSkills,
+            });
+
+            setJobSeekerData((prev) => ({
+              ...prev,
+              skills: updatedSkills,
+            }));
+          } catch (error) {
+            Alert.alert("Unable to remove skill", "Please try again.");
+          }
         },
-      ]
-    );
+      },
+    ]);
   };
 
   // Select a resume
@@ -518,6 +543,13 @@ export default function Profile() {
     ]);
   };
 
+  const closePasswordModal = () => {
+    setPasswordVisible(false);
+    setShowOldPassword(false);
+    setShowNewPassword(false);
+    setShowConfirmPassword(false);
+  };
+
   // Change account password
   const changePassword = async () => {
     if (!oldPassword) {
@@ -533,20 +565,15 @@ export default function Profile() {
     }
 
     if (newPassword !== confirmPassword) {
-      Alert.alert(
-        "Password mismatch",
-        "The new passwords do not match."
-      );
+      Alert.alert("Password mismatch", "The new passwords do not match.");
       return;
     }
 
     try {
-      // Verify current password
-      const { error: signInError } =
-        await supabase.auth.signInWithPassword({
-          email: email,
-          password: oldPassword,
-        });
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: email,
+        password: oldPassword,
+      });
 
       if (signInError) {
         Alert.alert(
@@ -556,28 +583,23 @@ export default function Profile() {
         return;
       }
 
-      // Update password
-      const { error: updateError } =
-        await supabase.auth.updateUser({
-          password: newPassword,
-        });
+      const { error: updateError } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
 
       if (updateError) throw updateError;
 
       setOldPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      setPasswordVisible(false);
+      closePasswordModal();
 
       Alert.alert(
         "Password Updated",
         "Your password has been successfully updated."
       );
     } catch (error) {
-      Alert.alert(
-        "Error",
-        error.message || "Failed to update password."
-      );
+      Alert.alert("Error", error.message || "Failed to update password.");
     }
   };
 
@@ -620,14 +642,9 @@ export default function Profile() {
                 onPress={startEdit}
                 accessibilityLabel="Edit profile"
               >
-                <Feather
-                  name="edit-2"
-                  size={16}
-                  color="#C7D2FE"
-                />
+                <Feather name="edit-2" size={16} color="#C7D2FE" />
               </TouchableOpacity>
 
-              {/* Avatar Upload */}
               <ProfileAvatar
                 uri={currentUser?.avatar_url}
                 initials={initials}
@@ -636,31 +653,19 @@ export default function Profile() {
               />
 
               <View style={styles.empNameStatusRow}>
-                <Text style={styles.empProfileName}>
-                  {name}
-                </Text>
+                <Text style={styles.empProfileName}>{name}</Text>
               </View>
 
-              <Text style={styles.empProfileEmail}>
-                {email}
-              </Text>
+              <Text style={styles.empProfileEmail}>{email}</Text>
 
               <View style={styles.empRoleBadge}>
-                <Ionicons
-                  name="person-outline"
-                  size={13}
-                  color="#FFFFFF"
-                />
-                <Text style={styles.empRoleText}>
-                  Job Seeker Account
-                </Text>
+                <Ionicons name="person-outline" size={13} color="#FFFFFF" />
+                <Text style={styles.empRoleText}>Job Seeker Account</Text>
               </View>
             </View>
 
             {/* Profile Completion */}
-            <Text style={styles.empSectionTitle}>
-              Profile Completeness
-            </Text>
+            <Text style={styles.empSectionTitle}>Profile Completeness</Text>
 
             <View style={styles.profilePanel}>
               <View style={styles.profileCompletionTop}>
@@ -668,9 +673,7 @@ export default function Profile() {
                   Overall Profile Progress
                 </Text>
 
-                <Text style={styles.profileCompletionPct}>
-                  {completion}%
-                </Text>
+                <Text style={styles.profileCompletionPct}>{completion}%</Text>
               </View>
 
               <View style={styles.profileBarBg}>
@@ -683,21 +686,16 @@ export default function Profile() {
               </View>
 
               <Text style={styles.profileCompletionHint}>
-                Complete your details to better showcase your qualifications to employers.
+                Complete your details to better showcase your qualifications
+                to employers.
               </Text>
             </View>
 
             {/* Account Information */}
-            <Text style={styles.empSectionTitle}>
-              Account Information
-            </Text>
+            <Text style={styles.empSectionTitle}>Account Information</Text>
 
             <View style={styles.empInfoCard}>
-              <InfoRow
-                icon="person-outline"
-                label="Full Name"
-                value={name}
-              />
+              <InfoRow icon="person-outline" label="Full Name" value={name} />
 
               <View style={styles.empDivider} />
 
@@ -717,9 +715,7 @@ export default function Profile() {
             </View>
 
             {/* Contact and Location */}
-            <Text style={styles.empSectionTitle}>
-              Contact & Location
-            </Text>
+            <Text style={styles.empSectionTitle}>Contact & Location</Text>
 
             <View style={styles.empInfoCard}>
               <InfoRow
@@ -730,9 +726,7 @@ export default function Profile() {
             </View>
 
             {/* Skills */}
-            <Text style={styles.empSectionTitle}>
-              Skills & Expertise
-            </Text>
+            <Text style={styles.empSectionTitle}>Skills & Expertise</Text>
 
             <View style={styles.profilePanel}>
               <View style={styles.profileChipWrap}>
@@ -742,15 +736,9 @@ export default function Profile() {
                     style={styles.profileChip}
                     onPress={() => removeSkill(skill)}
                   >
-                    <Text style={styles.profileChipText}>
-                      {skill}
-                    </Text>
+                    <Text style={styles.profileChipText}>{skill}</Text>
 
-                    <Feather
-                      name="x"
-                      size={12}
-                      color="#2623D3"
-                    />
+                    <Feather name="x" size={12} color="#2623D3" />
                   </TouchableOpacity>
                 ))}
               </View>
@@ -763,10 +751,7 @@ export default function Profile() {
 
               <View style={styles.profileSkillInputRow}>
                 <TextInput
-                  style={[
-                    styles.profileInput,
-                    { flex: 1 },
-                  ]}
+                  style={[styles.profileInput, { flex: 1 }]}
                   placeholder="Add a skill (e.g. React Native, UI/UX)"
                   placeholderTextColor="#9299AB"
                   value={skillInput}
@@ -779,55 +764,33 @@ export default function Profile() {
                   style={styles.profileAddSkillBtn}
                   onPress={addSkill}
                 >
-                  <Feather
-                    name="plus"
-                    size={19}
-                    color="#FFFFFF"
-                  />
+                  <Feather name="plus" size={19} color="#FFFFFF" />
                 </TouchableOpacity>
               </View>
             </View>
 
             {/* Account and Documents */}
-            <Text style={styles.empSectionTitle}>
-              Account & Documents
-            </Text>
+            <Text style={styles.empSectionTitle}>Account & Documents</Text>
 
             <View style={styles.profileMenuCard}>
               <TouchableOpacity
-                style={[
-                  styles.profileMenuRow,
-                  styles.profileRowBorder,
-                ]}
+                style={[styles.profileMenuRow, styles.profileRowBorder]}
                 onPress={() => setResumeVisible(true)}
               >
                 <View style={styles.profileMenuIcon}>
-                  <Feather
-                    name="file-text"
-                    size={20}
-                    color="#2623D3"
-                  />
+                  <Feather name="file-text" size={20} color="#2623D3" />
                 </View>
 
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.profileMenuLabel}>
-                    My Resume
-                  </Text>
+                  <Text style={styles.profileMenuLabel}>My Resume</Text>
 
-                  <Text
-                    style={styles.profileMenuHint}
-                    numberOfLines={1}
-                  >
+                  <Text style={styles.profileMenuHint} numberOfLines={1}>
                     {currentUser?.resume?.name ||
                       "Upload or manage your resume"}
                   </Text>
                 </View>
 
-                <Feather
-                  name="chevron-right"
-                  size={18}
-                  color="#8993A8"
-                />
+                <Feather name="chevron-right" size={18} color="#8993A8" />
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -835,28 +798,18 @@ export default function Profile() {
                 onPress={() => setSettingsVisible(true)}
               >
                 <View style={styles.profileMenuIcon}>
-                  <Feather
-                    name="settings"
-                    size={20}
-                    color="#2623D3"
-                  />
+                  <Feather name="settings" size={20} color="#2623D3" />
                 </View>
 
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.profileMenuLabel}>
-                    Settings
-                  </Text>
+                  <Text style={styles.profileMenuLabel}>Settings</Text>
 
                   <Text style={styles.profileMenuHint}>
                     Password, notifications and privacy
                   </Text>
                 </View>
 
-                <Feather
-                  name="chevron-right"
-                  size={18}
-                  color="#8993A8"
-                />
+                <Feather name="chevron-right" size={18} color="#8993A8" />
               </TouchableOpacity>
             </View>
           </>
@@ -876,19 +829,13 @@ export default function Profile() {
         >
           <View style={styles.profileModalCard}>
             <View style={styles.employerModalHeader}>
-              <Text style={styles.employerModalTitle}>
-                Edit Profile
-              </Text>
+              <Text style={styles.employerModalTitle}>Edit Profile</Text>
 
               <TouchableOpacity
                 style={styles.employerCloseModalBtn}
                 onPress={() => setEditVisible(false)}
               >
-                <Feather
-                  name="x"
-                  size={18}
-                  color="#111C4B"
-                />
+                <Feather name="x" size={18} color="#111C4B" />
               </TouchableOpacity>
             </View>
 
@@ -899,27 +846,21 @@ export default function Profile() {
               <Field
                 label="Full name"
                 value={draft.name || ""}
-                onChangeText={(value) =>
-                  setDraft({ ...draft, name: value })
-                }
+                onChangeText={(value) => setDraft({ ...draft, name: value })}
               />
 
               <Field
                 label="Email"
                 value={draft.email || ""}
                 keyboardType="email-address"
-                onChangeText={(value) =>
-                  setDraft({ ...draft, email: value })
-                }
+                onChangeText={(value) => setDraft({ ...draft, email: value })}
               />
 
               <Field
                 label="Phone number"
                 value={draft.phone || ""}
                 keyboardType="phone-pad"
-                onChangeText={(value) =>
-                  setDraft({ ...draft, phone: value })
-                }
+                onChangeText={(value) => setDraft({ ...draft, phone: value })}
               />
 
               <Field
@@ -935,9 +876,7 @@ export default function Profile() {
                 style={styles.profileSaveBtn}
                 onPress={saveProfile}
               >
-                <Text style={styles.profileSaveBtnText}>
-                  Save Changes
-                </Text>
+                <Text style={styles.profileSaveBtnText}>Save Changes</Text>
               </TouchableOpacity>
             </ScrollView>
           </View>
@@ -954,32 +893,21 @@ export default function Profile() {
         <View style={styles.profileModalShade}>
           <View style={styles.profileModalCard}>
             <View style={styles.employerModalHeader}>
-              <Text style={styles.employerModalTitle}>
-                My Resume
-              </Text>
+              <Text style={styles.employerModalTitle}>My Resume</Text>
 
               <TouchableOpacity
                 style={styles.employerCloseModalBtn}
                 onPress={() => setResumeVisible(false)}
               >
-                <Feather
-                  name="x"
-                  size={18}
-                  color="#111C4B"
-                />
+                <Feather name="x" size={18} color="#111C4B" />
               </TouchableOpacity>
             </View>
 
             <View style={styles.profileResumeBox}>
-              <Feather
-                name="file-text"
-                size={30}
-                color="#2623D3"
-              />
+              <Feather name="file-text" size={30} color="#2623D3" />
 
               <Text style={styles.profileResumeName}>
-                {currentUser?.resume?.name ||
-                  "No resume uploaded"}
+                {currentUser?.resume?.name || "No resume uploaded"}
               </Text>
 
               <Text style={styles.profileNote}>
@@ -992,9 +920,7 @@ export default function Profile() {
               onPress={pickResume}
             >
               <Text style={styles.profileSaveBtnText}>
-                {currentUser?.resume
-                  ? "Replace Resume"
-                  : "Choose Resume"}
+                {currentUser?.resume ? "Replace Resume" : "Choose Resume"}
               </Text>
             </TouchableOpacity>
 
@@ -1030,11 +956,7 @@ export default function Profile() {
                 style={styles.employerCloseModalBtn}
                 onPress={() => setSettingsVisible(false)}
               >
-                <Feather
-                  name="x"
-                  size={18}
-                  color="#111C4B"
-                />
+                <Feather name="x" size={18} color="#111C4B" />
               </TouchableOpacity>
             </View>
 
@@ -1049,36 +971,17 @@ export default function Profile() {
                 setPasswordVisible(true);
               }}
             >
-              <Feather
-                name="lock"
-                size={18}
-                color="#2623D3"
-              />
+              <Feather name="lock" size={18} color="#2623D3" />
 
-              <Text style={styles.profileSettingText}>
-                Change Password
-              </Text>
+              <Text style={styles.profileSettingText}>Change Password</Text>
 
-              <Feather
-                name="chevron-right"
-                size={18}
-                color="#8993A8"
-              />
+              <Feather name="chevron-right" size={18} color="#8993A8" />
             </TouchableOpacity>
 
             <View style={styles.profileSettingRow}>
-              <Feather
-                name="bell"
-                size={18}
-                color="#2623D3"
-              />
+              <Feather name="bell" size={18} color="#2623D3" />
 
-              <Text
-                style={[
-                  styles.profileSettingText,
-                  { flex: 1 },
-                ]}
-              >
+              <Text style={[styles.profileSettingText, { flex: 1 }]}>
                 Job Alerts
               </Text>
 
@@ -1093,9 +996,7 @@ export default function Profile() {
                   false: "#D8DDEA",
                   true: "#B9B7FF",
                 }}
-                thumbColor={
-                  alertsEnabled ? "#2623D3" : "#FFFFFF"
-                }
+                thumbColor={alertsEnabled ? "#2623D3" : "#FFFFFF"}
               />
             </View>
 
@@ -1108,21 +1009,13 @@ export default function Profile() {
                 )
               }
             >
-              <Feather
-                name="shield"
-                size={18}
-                color="#2623D3"
-              />
+              <Feather name="shield" size={18} color="#2623D3" />
 
               <Text style={styles.profileSettingText}>
                 Privacy Information
               </Text>
 
-              <Feather
-                name="chevron-right"
-                size={18}
-                color="#8993A8"
-              />
+              <Feather name="chevron-right" size={18} color="#8993A8" />
             </TouchableOpacity>
           </View>
         </View>
@@ -1133,7 +1026,7 @@ export default function Profile() {
         visible={passwordVisible}
         animationType="slide"
         transparent
-        onRequestClose={() => setPasswordVisible(false)}
+        onRequestClose={closePasswordModal}
       >
         <KeyboardAvoidingView
           style={styles.profileModalShade}
@@ -1141,19 +1034,13 @@ export default function Profile() {
         >
           <View style={styles.profileModalCard}>
             <View style={styles.employerModalHeader}>
-              <Text style={styles.employerModalTitle}>
-                Change Password
-              </Text>
+              <Text style={styles.employerModalTitle}>Change Password</Text>
 
               <TouchableOpacity
                 style={styles.employerCloseModalBtn}
-                onPress={() => setPasswordVisible(false)}
+                onPress={closePasswordModal}
               >
-                <Feather
-                  name="x"
-                  size={18}
-                  color="#111C4B"
-                />
+                <Feather name="x" size={18} color="#111C4B" />
               </TouchableOpacity>
             </View>
 
@@ -1161,38 +1048,36 @@ export default function Profile() {
               label="Current password"
               value={oldPassword}
               onChangeText={setOldPassword}
-              secureTextEntry
+              secureTextEntry={!showOldPassword}
+              toggleSecureEntry={() => setShowOldPassword((prev) => !prev)}
             />
 
             <Field
               label="New password"
               value={newPassword}
               onChangeText={setNewPassword}
-              secureTextEntry
+              secureTextEntry={!showNewPassword}
+              toggleSecureEntry={() => setShowNewPassword((prev) => !prev)}
             />
 
             <Field
               label="Confirm new password"
               value={confirmPassword}
               onChangeText={setConfirmPassword}
-              secureTextEntry
+              secureTextEntry={!showConfirmPassword}
+              toggleSecureEntry={() =>
+                setShowConfirmPassword((prev) => !prev)
+              }
             />
 
             <TouchableOpacity
               style={styles.profileSaveBtn}
               onPress={changePassword}
             >
-              <Text style={styles.profileSaveBtnText}>
-                Update Password
-              </Text>
+              <Text style={styles.profileSaveBtnText}>Update Password</Text>
             </TouchableOpacity>
 
-            <Text
-              style={[
-                styles.profileNote,
-                { marginTop: 12 },
-              ]}
-            >
+            <Text style={[styles.profileNote, { marginTop: 12 }]}>
               Password changes are currently session-based.
             </Text>
           </View>

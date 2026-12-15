@@ -38,7 +38,7 @@ export default function InputField({
             onPress={() => setShowPassword(!showPassword)}
           >
             <Ionicons
-              name={showPassword ? "eye-off-outline" : "eye-outline"}
+              name={showPassword ?  "eye-outline" : "eye-off-outline"}
               size={22}
               color="#777"
             />
