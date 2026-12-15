@@ -1,8 +1,12 @@
-// [NEW] ---- PASSWORD RULES: 8+ chars, lowercase, uppercase, number ----
-// Do NOT use this on login, so existing accounts can still sign in.
+
+
 export function validatePassword(password) {
   if (!password || password.length < 8) {
     return "Password must be at least 8 characters.";
+  }
+
+  if (/\s/.test(password)) {
+    return "Password must not contain blank spaces.";
   }
 
   if (!/[a-z]/.test(password)) {
@@ -15,6 +19,11 @@ export function validatePassword(password) {
 
   if (!/[0-9]/.test(password)) {
     return "Password must include a number.";
+  }
+
+  // [NEW] special character check
+  if (!/[^A-Za-z0-9\s]/.test(password)) {
+    return "Password must include a special character (for example ! @ # $ %).";
   }
 
   return "";
