@@ -1,7 +1,7 @@
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -26,7 +26,7 @@ async function decryptValues(values) {
   const unique = Array.from(
     new Set(
       (values || []).filter(
-        (v) => typeof v === "string" && v.trim().length > 0 && v.startsWith("v1:")
+        (v) => typeof v === "string" && v.trim().length > 0
       )
     )
   );
@@ -83,11 +83,44 @@ export default function ApplyForJob() {
   const [cooldownUntil, setCooldownUntil] = useState(null);
   const [checkingApplication, setCheckingApplication] = useState(true);
 
-  const [fullName, setFullName] = useState(currentUser?.name || "");
-  const [email, setEmail] = useState(currentUser?.email || "");
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
   const [attachments, setAttachments] = useState([]);
   const [note, setNote] = useState("");
   const [errors, setErrors] = useState({});
+
+  const nameEditedRef = useRef(false);
+  const emailEditedRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+
+    const hydrateApplicantFields = async () => {
+      const rawName = currentUser?.name || "";
+      const rawEmail = currentUser?.email || "";
+
+      if (!rawName && !rawEmail) return;
+
+      const decryptedMap = await decryptValues([rawName, rawEmail]);
+      if (!active) return;
+
+      const resolvedName = resolveDecrypted(rawName, decryptedMap) || "";
+      const resolvedEmail = resolveDecrypted(rawEmail, decryptedMap) || "";
+
+      if (!nameEditedRef.current && resolvedName) {
+        setFullName(resolvedName);
+      }
+      if (!emailEditedRef.current && resolvedEmail) {
+        setEmail(resolvedEmail);
+      }
+    };
+
+    hydrateApplicantFields();
+
+    return () => {
+      active = false;
+    };
+  }, [currentUser?.name, currentUser?.email]);
 
   const clearError = (key) => {
     setErrors((previous) => ({
@@ -647,6 +680,7 @@ export default function ApplyForJob() {
                 placeholderTextColor="#9AA1B2"
                 value={fullName}
                 onChangeText={(text) => {
+                  nameEditedRef.current = true;
                   setFullName(text);
                   clearError("fullName");
                 }}
@@ -667,6 +701,7 @@ export default function ApplyForJob() {
                 keyboardType="email-address"
                 autoCapitalize="none"
                 onChangeText={(text) => {
+                  emailEditedRef.current = true;
                   setEmail(text);
                   clearError("email");
                 }}

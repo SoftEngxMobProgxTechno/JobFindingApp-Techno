@@ -1,9 +1,8 @@
-import { Feather, Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
-  FlatList,
   ScrollView,
   Text,
   TextInput,
@@ -12,13 +11,14 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import JobApplicantsCard from "../../../components/JobApplicantscard";
 import { TopNav } from "../../../components/Navigations";
-import styles from "../../../components/stylesEmployer";
+import styles from "../../../components/stylesIn";
 import { useAuth } from "../../../context/AuthContext";
 import { supabase } from "../../../lib/supabase";
 
 const FILTERS = [
-  "all",
+  "All",
   "Application Submitted",
   "Under Review",
   "Interview Stage",
@@ -27,11 +27,21 @@ const FILTERS = [
   "Not Selected",
 ];
 
+const IN_PROGRESS_STATUSES = [
+  "Application Submitted",
+  "Under Review",
+  "Interview Stage",
+  "Awaiting Final Decision",
+];
+
 async function decryptValues(values) {
   const unique = Array.from(
     new Set(
       (values || []).filter(
-        (v) => typeof v === "string" && v.trim().length > 0 && v.startsWith("v1:")
+        (v) =>
+          typeof v === "string" &&
+          v.trim().length > 0 &&
+          v.startsWith("v1:")
       )
     )
   );
@@ -56,11 +66,33 @@ function resolveDecrypted(value, map) {
   return map.get(value) ?? value;
 }
 
+function resolveAvatarUrl(rawAvatar) {
+  if (!rawAvatar || typeof rawAvatar !== "string") return null;
+  const trimmed = rawAvatar.trim();
+  if (!trimmed) return null;
+
+  if (
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("data:") ||
+    trimmed.startsWith("file://")
+  ) {
+    return trimmed;
+  }
+
+  const normalizedPath = trimmed.replace(/^avatars\//, "");
+  const { data } = supabase.storage
+    .from("avatars")
+    .getPublicUrl(normalizedPath);
+
+  return data?.publicUrl || null;
+}
+
 export default function EmployerApplicantsScreen() {
   const { currentUser } = useAuth();
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedFilter, setSelectedFilter] = useState("all");
+  const [selectedFilter, setSelectedFilter] = useState("All");
   const [applicants, setApplicants] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -85,12 +117,10 @@ export default function EmployerApplicantsScreen() {
             throw new Error("Please log in again.");
           }
 
-          // Kuhaon ang jobs sa logged-in employer.
-          const { data: jobs, error: jobsError } =
-            await supabase
-              .from("jobLists")
-              .select("id, title")
-              .eq("employer_id", user.id);
+          const { data: jobs, error: jobsError } = await supabase
+            .from("jobLists")
+            .select("id, title")
+            .eq("employer_id", user.id);
 
           if (jobsError) throw jobsError;
 
@@ -102,7 +132,6 @@ export default function EmployerApplicantsScreen() {
             return;
           }
 
-          // Kuhaon ang applications sa employer jobs.
           const { data, error } = await supabase
             .from("applications")
             .select(`
@@ -114,7 +143,11 @@ export default function EmployerApplicantsScreen() {
               note,
               attachment_paths,
               status,
-              created_at
+              created_at,
+              profiles:applicant_id (
+                id,
+                avatar_url
+              )
             `)
             .in("job_id", jobIds)
             .order("created_at", { ascending: false });
@@ -122,17 +155,55 @@ export default function EmployerApplicantsScreen() {
           if (error) throw error;
 
           const rawApps = data || [];
+
+          const applicantIds = [
+            ...new Set(rawApps.map((item) => item.applicant_id).filter(Boolean)),
+          ];
+
+          const avatarByApplicantId = {};
+
+          // Populate from embedded profiles relation if returned
+          rawApps.forEach((item) => {
+            const joinedAvatar = Array.isArray(item.profiles)
+              ? item.profiles[0]?.avatar_url
+              : item.profiles?.avatar_url;
+            if (item.applicant_id && joinedAvatar) {
+              avatarByApplicantId[item.applicant_id] = joinedAvatar;
+            }
+          });
+
+          // Also query profiles directly in case FK join is omitted or filtered by RLS
+          if (applicantIds.length > 0) {
+            const { data: profileRows, error: profileError } = await supabase
+              .from("profiles")
+              .select("id, avatar_url")
+              .in("id", applicantIds);
+
+            if (!profileError && Array.isArray(profileRows)) {
+              profileRows.forEach((profile) => {
+                if (profile?.id && profile?.avatar_url) {
+                  avatarByApplicantId[profile.id] = profile.avatar_url;
+                }
+              });
+            } else if (profileError) {
+              console.log("Applicant avatar lookup error:", profileError.message);
+            }
+          }
+
           const decryptedMap = await decryptValues(
             rawApps.flatMap((item) => [item.full_name, item.email])
           );
 
           const mapped = rawApps.map((item) => {
-            const job = jobList.find(
-              (job) => job.id === item.job_id
+            const job = jobList.find((j) => j.id === item.job_id);
+            const decryptedName = resolveDecrypted(
+              item.full_name,
+              decryptedMap
             );
-
-            const decryptedName = resolveDecrypted(item.full_name, decryptedMap);
             const decryptedEmail = resolveDecrypted(item.email, decryptedMap);
+            const rawAvatar =
+              (item.applicant_id && avatarByApplicantId[item.applicant_id]) ||
+              null;
 
             return {
               id: item.id,
@@ -140,16 +211,17 @@ export default function EmployerApplicantsScreen() {
               applicantID: item.applicant_id || "",
               applicantName: decryptedName || "Unknown Applicant",
               email: decryptedEmail || "",
+              avatarUrl: resolveAvatarUrl(rawAvatar),
               application_message: item.note || "",
               attachmentPaths: item.attachment_paths || [],
               status: item.status || "Application Submitted",
-              date_applied: new Date(
-                item.created_at
-              ).toLocaleDateString("en-PH", {
-                month: "short",
-                day: "numeric",
-                year: "numeric",
-              }),
+              date_applied: new Date(item.created_at).toLocaleDateString(
+                "en-PH",
+                {
+                  month: "short",
+                  day: "numeric",
+                }
+              ),
               jobTitle: job?.title || "Job unavailable",
             };
           });
@@ -158,9 +230,7 @@ export default function EmployerApplicantsScreen() {
         } catch (error) {
           if (active) {
             setApplicants([]);
-            setLoadError(
-              error.message || "Failed to load applicants."
-            );
+            setLoadError(error.message || "Failed to load applicants.");
           }
         } finally {
           if (active) setLoading(false);
@@ -175,303 +245,172 @@ export default function EmployerApplicantsScreen() {
     }, [currentUser?.id])
   );
 
-  const filteredApplicants = applicants.filter((item) => {
-    const search = searchQuery.toLowerCase();
+  const search = searchQuery.trim().toLowerCase();
 
+  const filteredApplicants = applicants.filter((item) => {
     const matchesSearch =
+      !search ||
       item.applicantName.toLowerCase().includes(search) ||
       item.applicantID.toLowerCase().includes(search) ||
       item.jobTitle.toLowerCase().includes(search);
 
-    if (selectedFilter === "all") return matchesSearch;
+    if (selectedFilter === "All") return matchesSearch;
 
-    return (
-      matchesSearch &&
-      item.status.toLowerCase() === selectedFilter.toLowerCase()
-    );
+    return matchesSearch && item.status === selectedFilter;
   });
 
-  const getStatusBadgeStyle = (status) => {
-    switch (status.toLowerCase()) {
-      case "application submitted":
-        return styles.submittedBadge;
-      case "under review":
-        return styles.reviewBadge;
-      case "interview stage":
-        return styles.interviewBadge;
-      case "awaiting final decision":
-        return styles.decisionBadge;
-      case "hired":
-        return styles.hiredBadge;
-      case "not selected":
-        return styles.notSelectedBadge;
-      default:
-        return styles.submittedBadge;
-    }
-  };
+  const inProgressCount = applicants.filter((item) =>
+    IN_PROGRESS_STATUSES.includes(item.status)
+  ).length;
 
-  const getStatusTextStyle = (status) => {
-    switch (status.toLowerCase()) {
-      case "application submitted":
-        return styles.submittedText;
-      case "under review":
-        return styles.reviewText;
-      case "interview stage":
-        return styles.interviewText;
-      case "awaiting final decision":
-        return styles.decisionText;
-      case "hired":
-        return styles.hiredText;
-      case "not selected":
-        return styles.notSelectedText;
-      default:
-        return styles.submittedText;
-    }
-  };
+  const hiredCount = applicants.filter(
+    (item) => item.status === "Hired"
+  ).length;
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <TopNav />
 
-      <View style={styles.applicantsHeader}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.homeContent,
+          {
+            paddingBottom: 30,
+            gap: 18,
+          },
+        ]}
+        showsVerticalScrollIndicator={false}
+        nestedScrollEnabled={true}
+      >
+        {/* Page Heading */}
         <View>
-          <Text style={styles.headerTitle}>Applicants</Text>
-          <Text style={styles.headerSubtitle}>
-            Manage candidates and incoming submissions
-          </Text>
+          <Text style={styles.jobAppsHeading}>Applicants</Text>
         </View>
 
-        <View style={styles.countBadge}>
-          <Text style={styles.countText}>
-            {filteredApplicants.length}
-          </Text>
+        {/* Summary Row matching jobApps */}
+        <View style={styles.jobAppsStatsRow}>
+          <View style={[styles.jobAppsStatCard, styles.jobAppsStatMain]}>
+            <Text style={[styles.jobAppsStatNumber, { color: "#FFFFFF" }]}>
+              {applicants.length}
+            </Text>
+            <Text style={[styles.jobAppsStatLabel, { color: "#DBE1FF" }]}>
+              Total
+            </Text>
+          </View>
+
+          <View style={styles.jobAppsStatCard}>
+            <Text style={[styles.jobAppsStatNumber, { color: "#1D4ED8" }]}>
+              {inProgressCount}
+            </Text>
+            <Text style={styles.jobAppsStatLabel}>In Progress</Text>
+          </View>
+
+          <View style={styles.jobAppsStatCard}>
+            <Text style={[styles.jobAppsStatNumber, { color: "#15803D" }]}>
+              {hiredCount}
+            </Text>
+            <Text style={styles.jobAppsStatLabel}>Hired</Text>
+          </View>
         </View>
-      </View>
 
-      <View style={styles.controlsSection}>
-        <View style={styles.searchBarContainer}>
-          <Ionicons
-            name="search-outline"
-            size={20}
-            color="#8993A8"
-          />
-
+        {/* Search Input matching homeSearchBox */}
+        <View style={styles.homeSearchBox}>
+          <Ionicons name="search-outline" size={20} color="#8993A8" />
           <TextInput
-            style={styles.searchInput}
+            style={styles.homeSearchInput}
             placeholder="Search candidate, ID, or job title..."
             placeholderTextColor="#8993A8"
             value={searchQuery}
             onChangeText={setSearchQuery}
+            returnKeyType="search"
           />
-
           {searchQuery.length > 0 && (
             <TouchableOpacity
               onPress={() => setSearchQuery("")}
+              hitSlop={8}
+              accessibilityLabel="Clear search"
             >
-              <Ionicons
-                name="close-circle"
-                size={18}
-                color="#8993A8"
-              />
+              <Ionicons name="close-circle" size={18} color="#8993A8" />
             </TouchableOpacity>
           )}
         </View>
 
-        {/* Application status filters */}
+        {/* Status Filters matching jobAppsChipRow */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterChipRow}
+          style={{ flexGrow: 0 }}
+          contentContainerStyle={styles.jobAppsChipRow}
         >
-          {FILTERS.map((filter) => {
-            const isActive = selectedFilter === filter;
-
-            const label =
-              filter === "all" ? "All" : filter;
+          {FILTERS.map((filterName) => {
+            const selected = selectedFilter === filterName;
 
             return (
               <TouchableOpacity
-                key={filter}
+                key={filterName}
                 style={[
-                  styles.filterChip,
-                  isActive && styles.activeFilterChip,
+                  styles.jobAppsChip,
+                  selected && styles.jobAppsChipActive,
                 ]}
-                onPress={() => setSelectedFilter(filter)}
-                activeOpacity={0.7}
+                onPress={() => setSelectedFilter(filterName)}
               >
                 <Text
                   style={[
-                    styles.filterChipText,
-                    isActive && styles.activeFilterChipText,
+                    styles.jobAppsChipText,
+                    selected && styles.jobAppsChipTextActive,
                   ]}
                 >
-                  {label}
+                  {filterName}
                 </Text>
               </TouchableOpacity>
             );
           })}
         </ScrollView>
-      </View>
 
-      <FlatList
-        data={filteredApplicants}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContainer}
-        showsVerticalScrollIndicator={false}
-        ListEmptyComponent={
-          <View style={styles.emptyState}>
-            {loading ? (
-              <>
-                <ActivityIndicator
-                  size="large"
-                  color="#2623D3"
-                />
-                <Text style={styles.emptySubtitle}>
-                  Loading applicants...
-                </Text>
-              </>
-            ) : loadError ? (
-              <>
-                <Ionicons
-                  name="alert-circle-outline"
-                  size={48}
-                  color="#B91C1C"
-                />
-                <Text style={styles.emptyTitle}>
-                  Unable to load applicants
-                </Text>
-                <Text style={styles.emptySubtitle}>
-                  {loadError}
-                </Text>
-              </>
-            ) : (
-              <>
-                <Ionicons
-                  name="folder-open-outline"
-                  size={56}
-                  color="#CBD5E1"
-                />
-                <Text style={styles.emptyTitle}>
-                  No Applicants Found
-                </Text>
-                <Text style={styles.emptySubtitle}>
-                  {applicants.length === 0
-                    ? "Applications to your jobs will appear here."
-                    : "Try adjusting your search query or status filter."}
-                </Text>
-              </>
-            )}
+        {/* Applicants List */}
+        {loading ? (
+          <ActivityIndicator
+            size="large"
+            color="#2623D3"
+            style={{ marginTop: 40 }}
+          />
+        ) : loadError ? (
+          <View style={styles.jobAppsEmptyContainer}>
+            <Text style={styles.jobAppsEmptyTitle}>
+              Unable to load applicants
+            </Text>
+            <Text style={styles.jobAppsEmptyBody}>{loadError}</Text>
           </View>
-        }
-        renderItem={({ item }) => (
-          <TouchableOpacity
-            style={styles.candidateCard}
-            activeOpacity={0.85}
-            onPress={() =>
-              router.push(
-                `/employerModal/applicant-detail/${item.id}`
-              )
-            }
-          >
-            <View style={styles.cardHeader}>
-              <View style={styles.avatarWrapper}>
-                <Text style={styles.avatarInitial}>
-                  {item.applicantName
-                    .split(" ")
-                    .filter(Boolean)
-                    .map((name) => name[0])
-                    .slice(0, 2)
-                    .join("")
-                    .toUpperCase()}
-                </Text>
-              </View>
-
-              <View style={styles.candidateMeta}>
-                <Text style={styles.candidateName}>
-                  {item.applicantName}
-                </Text>
-
-                <View style={styles.appliedJobTag}>
-                  <Ionicons
-                    name="briefcase-outline"
-                    size={12}
-                    color="#2623D3"
-                    style={styles.appliedJobIcon}
-                  />
-                  <Text
-                    style={styles.appliedJobText}
-                    numberOfLines={1}
-                  >
-                    {item.jobTitle}
-                  </Text>
-                </View>
-
-                <Text style={styles.candidateSubDetail}>
-                  ID: {item.applicantID.slice(0, 8)} • Applied{" "}
-                  {item.date_applied}
-                </Text>
-              </View>
-
-              <View
-                style={[
-                  styles.badge,
-                  getStatusBadgeStyle(item.status),
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.badgeText,
-                    getStatusTextStyle(item.status),
-                  ]}
-                >
-                  {item.status.toUpperCase()}
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.messageBubble}>
-              <Text
-                numberOfLines={2}
-                style={styles.messageContent}
-              >
-                {item.application_message
-                  ? `"${item.application_message}"`
-                  : "No application message provided."}
-              </Text>
-            </View>
-
-            <View style={styles.cardFooter}>
-              <View style={styles.attachmentPill}>
-                <Feather
-                  name="paperclip"
-                  size={13}
-                  color="#2623D3"
-                />
-                <Text
-                  style={styles.attachmentText}
-                  numberOfLines={1}
-                >
-                  {item.attachmentPaths.length}{" "}
-                  {item.attachmentPaths.length === 1
-                    ? "attachment"
-                    : "attachments"}
-                </Text>
-              </View>
-
-              <View style={styles.actionPrompt}>
-                <Text style={styles.actionText}>
-                  Review
-                </Text>
-                <Ionicons
-                  name="arrow-forward"
-                  size={14}
-                  color="#2623D3"
+        ) : filteredApplicants.length === 0 ? (
+          <View style={styles.jobAppsEmptyContainer}>
+            <Text style={styles.jobAppsEmptyTitle}>
+              {applicants.length === 0
+                ? "No applicants yet"
+                : selectedFilter === "All"
+                ? "No matching applicants"
+                : `No ${selectedFilter} applicants`}
+            </Text>
+            <Text style={styles.jobAppsEmptyBody}>
+              {applicants.length === 0
+                ? "Applications to your jobs will show up here."
+                : "Try another search term or status filter."}
+            </Text>
+          </View>
+        ) : (
+          <View style={{ gap: 12 }}>
+            {filteredApplicants.map((item) => (
+              <View key={item.id} style={{ marginBottom: 14 }}>
+                <JobApplicantsCard
+                  applicant={item}
+                  onPress={() =>
+                    router.push(`/employerModal/applicant-detail/${item.id}`)
+                  }
                 />
               </View>
-            </View>
-          </TouchableOpacity>
+            ))}
+          </View>
         )}
-      />
+      </ScrollView>
     </SafeAreaView>
   );
 }

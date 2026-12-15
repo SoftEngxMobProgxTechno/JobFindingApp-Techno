@@ -194,7 +194,7 @@ export default function ApplicationCard({
         style={{
           position: "absolute",
           top: 0,
-          right: 0,
+          right: -1,
           backgroundColor: s.bg,
           paddingHorizontal: 12,
           paddingVertical: 5,
